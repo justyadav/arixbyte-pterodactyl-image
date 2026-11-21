@@ -1,14 +1,12 @@
 #!/bin/bash
-cd /home/container
+cd /home/container || exit 1
 
-# Output current Python version for the Pterodactyl console
+# Output Current Python Version
 python --version
 
-# Replace Pterodactyl's {{VARIABLE}} syntax with standard bash ${VARIABLE}
-MODIFIED_STARTUP=$(eval echo $(echo ${STARTUP} | sed -e 's/{{/${/g' -e 's/}}/}/g'))
-
-# Print the startup command to the console
+# Replace Startup Variables
+MODIFIED_STARTUP=$(echo -e ${STARTUP} | sed -e 's/{{/${/g' -e 's/}}/}/g')
 echo ":/home/container$ ${MODIFIED_STARTUP}"
 
-# Execute the startup command
+# Run the Server
 eval ${MODIFIED_STARTUP}

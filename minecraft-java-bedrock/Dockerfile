@@ -49,8 +49,8 @@ COPY --from=java25 /opt/java/openjdk /opt/java/25
 ENV JAVA_HOME=/opt/java/21 \
     PATH="/opt/java/21/bin:${PATH}"
 
-# Create non-root Pterodactyl container user
-RUN useradd -u 1000 -m -d /home/container -s /bin/bash container \
+# Create non-root Pterodactyl container user (Ubuntu 24.04 already reserves UID 1000 for 'ubuntu')
+RUN useradd -m -d /home/container -s /bin/bash container \
     && mkdir -p /opt/arixbyte \
     && chown -R container:container /home/container
 

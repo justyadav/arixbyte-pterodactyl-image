@@ -27,7 +27,7 @@ Optional cross-play addons (`INSTALL_GEYSER=true` / `INSTALL_FLOODGATE=true`) au
 
 ## Architecture & Files
 
-- [Dockerfile](Dockerfile) — Ubuntu 24.04 runtime image with Eclipse Temurin JRE **8, 11, 17, 21, and 25**, Bedrock Dedicated Server shared libraries, non-root `container` user (`UID 1000`), and `/home/container` working directory.
+- [Dockerfile](Dockerfile) — Ubuntu 24.04 runtime image with Eclipse Temurin JRE **8, 11, 17, 21, and 25**, Bedrock Dedicated Server shared libraries, non-root `container` user, and `/home/container` working directory.
 - [entrypoint.sh](entrypoint.sh) — Pterodactyl `{{VAR}}` startup command evaluator and edition dispatcher.
 - [scripts/install.sh](scripts/install.sh) — Unified installer (embedded inside the Egg JSON). Validates versions, verifies checksums, preserves existing worlds/configs on reinstall, and records `.arixbyte-server.json`.
 - [scripts/common.sh](scripts/common.sh) — Shared helpers and bidirectional stdin/signal wrapper (`SIGTERM`/`SIGINT` -> graceful `stop` / `end` / `geyser stop`).

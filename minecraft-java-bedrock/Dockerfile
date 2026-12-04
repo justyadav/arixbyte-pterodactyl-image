@@ -69,7 +69,7 @@ ENV USER=container \
 
 WORKDIR /home/container
 
-EXPOSE 25565/tcp 25565/udp 19132/udp 19133/udp
+EXPOSE 25565/tcp 25565/udp 19132/tcp 19132/udp 19133/udp
 
 STOPSIGNAL SIGTERM
 

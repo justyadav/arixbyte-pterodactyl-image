@@ -51,6 +51,41 @@ read_meta_field() {
     fi
 }
 
+is_public_ipv4() {
+    local ip="$1"
+    [[ "${ip}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+    local o1 o2
+    IFS='.' read -r o1 o2 _ _ <<< "${ip}"
+    [ "${o1}" -eq 0 ] || [ "${o1}" -eq 10 ] || [ "${o1}" -eq 127 ] && return 1
+    [ "${o1}" -eq 192 ] && [ "${o2}" -eq 168 ] && return 1
+    [ "${o1}" -eq 172 ] && [ "${o2}" -ge 16 ] && [ "${o2}" -le 31 ] && return 1
+    [ "${o1}" -eq 100 ] && [ "${o2}" -ge 64 ] && [ "${o2}" -le 127 ] && return 1
+    return 0
+}
+
+resolve_public_ipv4() {
+    local req="${SERVER_PUBLIC_IP:-auto}"
+    if [ -z "${req}" ] || [ "${req,,}" = "none" ]; then
+        return 0
+    fi
+    if [ "${req,,}" != "auto" ]; then
+        printf '%s' "${req}"
+        return 0
+    fi
+    if [ -n "${SERVER_IP:-}" ] && is_public_ipv4 "${SERVER_IP}"; then
+        printf '%s' "${SERVER_IP}"
+        return 0
+    fi
+    if command -v curl >/dev/null 2>&1; then
+        local detected
+        detected="$(curl -fsSL --max-time 3 https://api.ipify.org 2>/dev/null || true)"
+        if is_public_ipv4 "${detected}"; then
+            printf '%s' "${detected}"
+            return 0
+        fi
+    fi
+}
+
 # Run a server command with bidirectional stdin forwarding and graceful SIGTERM/SIGINT shutdown.
 # Usage: run_with_graceful_stop <stop_command> <cmd> [args...]
 run_with_graceful_stop() {

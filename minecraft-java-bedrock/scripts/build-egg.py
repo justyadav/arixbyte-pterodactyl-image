@@ -285,6 +285,34 @@ def build_egg() -> dict:
             "Require clients to accept server resource packs to join Bedrock Edition (true/false).",
             "required|string|in:true,false,1,0",
         ),
+        make_var(
+            "Bedrock Transport",
+            "BEDROCK_TRANSPORT",
+            "nethernet",
+            "Bedrock transport protocol: nethernet (default for 1.26+, requires TCP+UDP on SERVER_PORT) or raknet (legacy 1.26 only).",
+            "required|string|in:nethernet,raknet",
+        ),
+        make_var(
+            "Bedrock Public IP (NAT)",
+            "SERVER_PUBLIC_IP",
+            "auto",
+            "Public IPv4 advertised to Bedrock NetherNet clients behind Docker/Pterodactyl NAT ('auto', explicit IPv4, or 'none').",
+            "nullable|string|max:64",
+        ),
+        make_var(
+            "Bedrock UDP Ports",
+            "BEDROCK_UDP_PORTS",
+            "",
+            "Optional UDP transport port or range for NetherNet (defaults to SERVER_PORT; format: '19132' or '19140-19150').",
+            "nullable|string|max:128",
+        ),
+        make_var(
+            "Bedrock Allow List",
+            "ALLOW_LIST",
+            "false",
+            "Enforce allowlist.json on Bedrock Edition (true/false). Defaults to false so public players can join.",
+            "required|string|in:true,false,1,0",
+        ),
     ]
 
     egg = {

@@ -99,6 +99,10 @@ Bedrock also shares `ONLINE_MODE`, `MAX_PLAYERS`, `VIEW_DISTANCE`, `DIFFICULTY`,
 | `LEVEL_SEED` | *(empty)* | String (max 120) | World seed (`level-seed`). |
 | `DEFAULT_PLAYER_PERMISSION_LEVEL` | `member` | `visitor`, `member`, `operator` | Default permission level (`default-player-permission-level`). |
 | `TEXTUREPACK_REQUIRED` | `false` | `true`, `false`, `1`, `0` | Require client resource packs (`texturepack-required`). |
+| `BEDROCK_TRANSPORT` | `nethernet` | `nethernet`, `raknet` | Transport protocol (`transport`). `nethernet` requires both TCP and UDP open on `SERVER_PORT`. |
+| `SERVER_PUBLIC_IP` | `auto` | `auto`, IPv4, or `none` | Public IPv4 advertised for NetherNet ICE/UDP behind Docker NAT (`server-public-ip` and `server-udp-ports`). |
+| `BEDROCK_UDP_PORTS` | *(empty)* | Port or range | Override `server-udp-ports` (defaults to `SERVER_PORT`). |
+| `ALLOW_LIST` | `false` | `true`, `false`, `1`, `0` | Enforces `allowlist.json` (`allow-list`). |
 
 ---
 
@@ -151,8 +155,8 @@ python3 scripts/build-egg.py
 3. Upload [egg-arixbyte-minecraft.json](egg-arixbyte-minecraft.json) and assign it to your target Nest.
 4. *(If using a custom GHCR org/user)* Edit the Egg's **Docker Images** list to point to your published image URL.
 5. **Networking / Allocations**:
-   - **Java Edition**: Allocate TCP port (default `25565`). If enabling `INSTALL_GEYSER=true`, also allocate a UDP port (e.g. `19132`) for Bedrock cross-play clients.
-   - **Bedrock Edition**: Allocate UDP port (default `19132`) as the primary allocation, and optionally allocate `19133` UDP for IPv6 (`SERVER_PORT_V6`). Ensure firewall/security groups permit **UDP** inbound traffic on Bedrock ports.
+   - **Java Edition**: Allocate TCP port (default `25565`). If enabling `INSTALL_GEYSER=true`, also allocate a separate **TCP + UDP** port (e.g. `19132`) for Bedrock cross-play clients (NetherNet uses TCP signaling + UDP WebRTC).
+   - **Bedrock Edition**: Allocate **both TCP and UDP** on the primary port (default `19132`; Pterodactyl allocations expose both protocols automatically) and ensure your host firewall / cloud security group permits **both TCP and UDP** inbound on `SERVER_PORT` (NetherNet uses TCP for handshake/signaling and UDP for gameplay). Keep `SERVER_PUBLIC_IP=auto` (or set your node's public IPv4) when running inside Docker bridge NAT.
 6. Create a new server using the **ArixByte Minecraft Java & Bedrock** egg:
    - Set `BUILD_TYPE` (e.g., `paper`, `vanilla`, `fabric`, `bedrock`).
    - For Java Edition, set `EULA` to `true` after reviewing [Mojang's EULA](https://aka.ms/MinecraftEULA).

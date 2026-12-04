@@ -5,8 +5,12 @@ set -Euo pipefail
 
 cd /home/container || exit 1
 
-# Print runtime summary
-printf '[ArixByte] Container User: %s (UID=%s)\n' "$(id -un 2>/dev/null || echo container)" "$(id -u)"
+# Print runtime summary (avoid GNU `id -un` printing numeric UID before failing on unmapped UIDs)
+USER_NAME="$(id -un 2>/dev/null || true)"
+if [[ ! "${USER_NAME}" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]; then
+    USER_NAME="container"
+fi
+printf '[ArixByte] Container User: %s (UID=%s)\n' "${USER_NAME}" "$(id -u)"
 if [ -n "${TZ:-}" ]; then
     printf '[ArixByte] Timezone: %s\n' "${TZ}"
 fi

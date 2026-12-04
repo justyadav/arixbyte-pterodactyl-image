@@ -773,6 +773,7 @@ install_bedrock() {
     local extract_dir="${TMP_WORK}/bds-extract"
     mkdir -p "${extract_dir}"
     unzip -q -o "${zip_file}" -d "${extract_dir}"
+    rm -f "${zip_file}"
 
     if [ ! -f "${extract_dir}/bedrock_server" ]; then
         die "Extracted Bedrock archive does not contain bedrock_server binary."
@@ -781,7 +782,7 @@ install_bedrock() {
     log_info "Installing Bedrock Dedicated Server ${resolved_ver} while preserving existing worlds and config..."
     mkdir -p "${INSTALL_DIR}/worlds"
 
-    # Copy/update engine files and resource/behavior packs, but NEVER overwrite user configs or worlds
+    # Move/update engine files and resource/behavior packs, NEVER overwriting user configs or worlds
     local item base
     shopt -s dotglob nullglob
     for item in "${extract_dir}"/*; do
@@ -792,14 +793,14 @@ install_bedrock() {
                 ;;
             server.properties|allowlist.json|permissions.json|whitelist.json)
                 if [ ! -e "${INSTALL_DIR}/${base}" ]; then
-                    cp -a "${item}" "${INSTALL_DIR}/${base}"
+                    mv -f "${item}" "${INSTALL_DIR}/${base}"
                 else
                     log_info "Preserving existing ${base}"
                 fi
                 ;;
             *)
                 rm -rf "${INSTALL_DIR:?}/${base}"
-                cp -a "${item}" "${INSTALL_DIR}/${base}"
+                mv -f "${item}" "${INSTALL_DIR}/${base}"
                 ;;
         esac
     done
@@ -808,10 +809,13 @@ install_bedrock() {
     chmod 755 "${INSTALL_DIR}/bedrock_server"
 
     local props="${INSTALL_DIR}/server.properties"
+    local port="${SERVER_PORT:-19132}"
     upsert_property "${props}" "server-name" "${SERVER_NAME:-ArixByte Bedrock Server}"
     upsert_property "${props}" "gamemode" "${GAMEMODE:-survival}"
     upsert_property "${props}" "difficulty" "${DIFFICULTY:-normal}"
     upsert_property "${props}" "allow-cheats" "$(normalize_bool "${ALLOW_CHEATS:-false}")"
+    upsert_property "${props}" "allow-list" "$(normalize_bool "${ALLOW_LIST:-false}")"
+    upsert_property "${props}" "transport" "${BEDROCK_TRANSPORT:-nethernet}"
     upsert_property "${props}" "max-players" "${MAX_PLAYERS:-10}"
     upsert_property "${props}" "online-mode" "$(normalize_bool "${ONLINE_MODE:-true}")"
     upsert_property "${props}" "view-distance" "${VIEW_DISTANCE:-32}"
@@ -821,8 +825,9 @@ install_bedrock() {
     upsert_property "${props}" "level-seed" "${LEVEL_SEED:-}"
     upsert_property "${props}" "default-player-permission-level" "${DEFAULT_PLAYER_PERMISSION_LEVEL:-member}"
     upsert_property "${props}" "texturepack-required" "$(normalize_bool "${TEXTUREPACK_REQUIRED:-false}")"
-    upsert_property "${props}" "server-port" "${SERVER_PORT:-19132}"
+    upsert_property "${props}" "server-port" "${port}"
     upsert_property "${props}" "server-portv6" "${SERVER_PORT_V6:-19133}"
+    upsert_property "${props}" "server-udp-ports" "${BEDROCK_UDP_PORTS:-${port}}"
 
     RESOLVED_MC_VERSION="${resolved_ver}"
 }

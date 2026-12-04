@@ -12,10 +12,23 @@ cd "${SERVER_DIR}" || { log_error "Cannot access ${SERVER_DIR}"; exit 1; }
 
 sync_bedrock_config() {
     local props="server.properties"
+    local port="${SERVER_PORT:-19132}"
+    local port_v6="${SERVER_PORT_V6:-19133}"
 
-    # Always enforce Pterodactyl allocated ports
-    upsert_property "${props}" "server-port" "${SERVER_PORT:-19132}"
-    upsert_property "${props}" "server-portv6" "${SERVER_PORT_V6:-19133}"
+    # Always enforce Pterodactyl allocated ports and NetherNet NAT/UDP mapping
+    upsert_property "${props}" "server-port" "${port}"
+    upsert_property "${props}" "server-portv6" "${port_v6}"
+
+    local public_ip=""
+    public_ip="$(resolve_public_ipv4 || true)"
+    local udp_ports="${BEDROCK_UDP_PORTS:-${port}}"
+    if [ -n "${public_ip}" ]; then
+        upsert_property "${props}" "server-public-ip" "${public_ip}"
+        if [[ "${udp_ports}" != *:* ]]; then
+            udp_ports="${public_ip}:${udp_ports}:${udp_ports}"
+        fi
+    fi
+    upsert_property "${props}" "server-udp-ports" "${udp_ports}"
 
     local sync_cfg
     sync_cfg="$(normalize_bool "${SYNC_CONFIG_ON_START:-true}")"
@@ -24,6 +37,8 @@ sync_bedrock_config() {
         upsert_property "${props}" "gamemode" "${GAMEMODE:-survival}"
         upsert_property "${props}" "difficulty" "${DIFFICULTY:-normal}"
         upsert_property "${props}" "allow-cheats" "$(normalize_bool "${ALLOW_CHEATS:-false}")"
+        upsert_property "${props}" "allow-list" "$(normalize_bool "${ALLOW_LIST:-false}")"
+        upsert_property "${props}" "transport" "${BEDROCK_TRANSPORT:-nethernet}"
         upsert_property "${props}" "max-players" "${MAX_PLAYERS:-10}"
         upsert_property "${props}" "online-mode" "$(normalize_bool "${ONLINE_MODE:-true}")"
         upsert_property "${props}" "view-distance" "${VIEW_DISTANCE:-32}"

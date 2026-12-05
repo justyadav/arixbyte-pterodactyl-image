@@ -161,6 +161,27 @@ def build_egg() -> dict:
             "required|string|in:true,false,1,0",
         ),
         make_var(
+            "GeyserMC Bedrock Port",
+            "CROSSPLAY_PORT",
+            "",
+            "Second Pterodactyl allocation port (TCP+UDP open, e.g. 19132 or 25586) used by GeyserMC on Java servers. Leave blank to keep config.yml default.",
+            "nullable|integer|min:1024|max:65535",
+        ),
+        make_var(
+            "GeyserMC Transport",
+            "CROSSPLAY_TRANSPORT",
+            "nethernet",
+            "Bedrock listener transport for GeyserMC: nethernet (default, uses single TCP+UDP port) or both (requires separate CROSSPLAY_WEBRTC_PORT).",
+            "required|string|in:nethernet,both",
+        ),
+        make_var(
+            "GeyserMC Advertise Address",
+            "CROSSPLAY_ADVERTISE_ADDRESS",
+            "",
+            "Optional public IP:port or domain:port advertised by GeyserMC NetherNet signaling (auto-detected from SERVER_PUBLIC_IP + CROSSPLAY_PORT if empty).",
+            "nullable|string|max:128",
+        ),
+        make_var(
             "Online Mode",
             "ONLINE_MODE",
             "true",

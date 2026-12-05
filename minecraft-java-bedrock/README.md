@@ -74,6 +74,9 @@ Pterodactyl Wings injects these automatically from the server's Build Allocation
 | `USE_AIKAR_FLAGS` | `false` | `true`, `false`, `1`, `0` | Appends Aikar's G1GC optimization flags. |
 | `INSTALL_GEYSER` | `false` | `true`, `false`, `1`, `0` | Auto-installs GeyserMC plugin/mod on compatible Java software. |
 | `INSTALL_FLOODGATE` | `false` | `true`, `false`, `1`, `0` | Auto-installs Floodgate plugin/mod alongside GeyserMC. |
+| `CROSSPLAY_PORT` | *(empty)* | Integer (`1024`–`65535`) | Second Pterodactyl allocation port (TCP+UDP) for GeyserMC NetherNet on Java servers. |
+| `CROSSPLAY_TRANSPORT` | `nethernet` | `nethernet`, `both` | GeyserMC Bedrock listener transport (`nethernet` uses one TCP+UDP port; `both` requires `CROSSPLAY_WEBRTC_PORT`). |
+| `CROSSPLAY_ADVERTISE_ADDRESS` | *(empty)* | `host:port` or `ip:port` | Explicit NetherNet signaling advertise address (defaults to `<SERVER_PUBLIC_IP>:<CROSSPLAY_PORT>`). |
 | `ONLINE_MODE` | `true` | `true`, `false`, `1`, `0` | Enables Mojang/Xbox player authentication (`online-mode`). |
 | `MAX_PLAYERS` | `20` | Integer (`1`–`100000`) | Maximum concurrent players (`max-players`). |
 | `VIEW_DISTANCE` | `10` | Integer (`2`–`64`) | Chunk view distance (`view-distance`). |
@@ -155,7 +158,7 @@ python3 scripts/build-egg.py
 3. Upload [egg-arixbyte-minecraft.json](egg-arixbyte-minecraft.json) and assign it to your target Nest.
 4. *(If using a custom GHCR org/user)* Edit the Egg's **Docker Images** list to point to your published image URL.
 5. **Networking / Allocations**:
-   - **Java Edition**: Allocate TCP port (default `25565`). If enabling `INSTALL_GEYSER=true`, also allocate a separate **TCP + UDP** port (e.g. `19132`) for Bedrock cross-play clients (NetherNet uses TCP signaling + UDP WebRTC).
+   - **Java Edition**: Allocate TCP port (default `25565`). If enabling `INSTALL_GEYSER=true`, also allocate a separate **TCP + UDP** port (e.g. `19132` or `25586`) and set `CROSSPLAY_PORT` to that secondary port for Bedrock cross-play clients (NetherNet uses TCP signaling + UDP WebRTC, which would otherwise conflict with Java's TCP port).
    - **Bedrock Edition**: Allocate **both TCP and UDP** on the primary port (default `19132`; Pterodactyl allocations expose both protocols automatically) and ensure your host firewall / cloud security group permits **both TCP and UDP** inbound on `SERVER_PORT` (NetherNet uses TCP for handshake/signaling and UDP for gameplay). Keep `SERVER_PUBLIC_IP=auto` (or set your node's public IPv4) when running inside Docker bridge NAT.
 6. Create a new server using the **ArixByte Minecraft Java & Bedrock** egg:
    - Set `BUILD_TYPE` (e.g., `paper`, `vanilla`, `fabric`, `bedrock`).

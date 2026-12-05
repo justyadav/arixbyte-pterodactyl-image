@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": null
     },
-    "exported_at": "2026-12-05T14:32:27+00:00",
+    "exported_at": "2026-12-05T16:06:34+00:00",
     "name": "ArixByte Minecraft Java & Bedrock",
     "author": "support@arixbyte.com",
     "description": "Custom Minecraft hosting environment supporting Java and Bedrock editions.",
@@ -169,6 +169,36 @@
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC Bedrock Port",
+            "description": "Second Pterodactyl allocation port (TCP+UDP open, e.g. 19132 or 25586) used by GeyserMC on Java servers. Leave blank to keep config.yml default.",
+            "env_variable": "CROSSPLAY_PORT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|integer|min:1024|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC Transport",
+            "description": "Bedrock listener transport for GeyserMC: nethernet (default, uses single TCP+UDP port) or both (requires separate CROSSPLAY_WEBRTC_PORT).",
+            "env_variable": "CROSSPLAY_TRANSPORT",
+            "default_value": "nethernet",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:nethernet,both",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC Advertise Address",
+            "description": "Optional public IP:port or domain:port advertised by GeyserMC NetherNet signaling (auto-detected from SERVER_PUBLIC_IP + CROSSPLAY_PORT if empty).",
+            "env_variable": "CROSSPLAY_ADVERTISE_ADDRESS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
             "field_type": "text"
         },
         {

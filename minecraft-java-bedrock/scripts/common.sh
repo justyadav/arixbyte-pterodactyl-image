@@ -77,12 +77,14 @@ resolve_public_ipv4() {
         return 0
     fi
     if command -v curl >/dev/null 2>&1; then
-        local detected
-        detected="$(curl -fsSL --max-time 3 https://api.ipify.org 2>/dev/null || true)"
-        if is_public_ipv4 "${detected}"; then
-            printf '%s' "${detected}"
-            return 0
-        fi
+        local url detected
+        for url in "https://api.ipify.org" "https://checkip.amazonaws.com" "https://icanhazip.com"; do
+            detected="$(curl -fsSL --max-time 5 "${url}" 2>/dev/null | tr -d '[:space:]' || true)"
+            if is_public_ipv4 "${detected}"; then
+                printf '%s' "${detected}"
+                return 0
+            fi
+        done
     fi
 }
 

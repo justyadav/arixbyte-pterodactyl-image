@@ -223,9 +223,62 @@ compute_heap_mb() {
     printf '%s' "${heap}"
 }
 
+has_geyser_installed() {
+    if [ "${BUILD_TYPE_RESOLVED}" = "geyser" ] || [ "$(normalize_bool "${INSTALL_GEYSER:-false}")" = "true" ]; then
+        return 0
+    fi
+    compgen -G "${SERVER_DIR}/plugins/[Gg]eyser*.jar" >/dev/null 2>&1 && return 0
+    compgen -G "${SERVER_DIR}/mods/[Gg]eyser*.jar" >/dev/null 2>&1 && return 0
+    return 1
+}
+
+configure_geyser_env() {
+    has_geyser_installed || return 0
+
+    local g_port="${CROSSPLAY_PORT:-${GEYSER_PORT:-}}"
+    local g_transport="${CROSSPLAY_TRANSPORT:-${GEYSER_TRANSPORT:-nethernet}}"
+    local g_adv="${CROSSPLAY_ADVERTISE_ADDRESS:-${GEYSER_ADVERTISE_ADDRESS:-}}"
+
+    # Prevent Geyser's EnvironmentOverrides from warning on non-Geyser GEYSER_* variables
+    unset GEYSER_PORT GEYSER_TRANSPORT GEYSER_ADVERTISE_ADDRESS
+
+    if [ "${BUILD_TYPE_RESOLVED}" = "geyser" ] && [ -z "${g_port}" ]; then
+        g_port="${SERVER_PORT:-19132}"
+    fi
+
+    if [ -n "${g_port}" ]; then
+        if [ "${g_port}" = "${SERVER_PORT:-25565}" ] && [ "${BUILD_TYPE_RESOLVED}" != "geyser" ] && [ "${BUILD_TYPE_RESOLVED}" != "velocity" ]; then
+            log_warn "CROSSPLAY_PORT (${g_port}) matches Java SERVER_PORT (${SERVER_PORT:-25565}). NetherNet TCP signaling conflicts with Java TCP on the same port; assign a second Pterodactyl allocation (TCP+UDP) for Geyser."
+        fi
+        export GEYSER_BEDROCK_PORT="${g_port}"
+        export GEYSER_BEDROCK_CLONE_REMOTE_PORT="false"
+        export GEYSER_BEDROCK_TRANSPORT="${g_transport}"
+        if [ -n "${CROSSPLAY_WEBRTC_PORT:-}" ]; then
+            export GEYSER_BEDROCK_WEBRTC_PORT="${CROSSPLAY_WEBRTC_PORT}"
+        fi
+
+        if [ -z "${g_adv}" ]; then
+            local public_ip=""
+            public_ip="$(resolve_public_ipv4 || true)"
+            if [ -n "${public_ip}" ]; then
+                g_adv="${public_ip}:${g_port}"
+            fi
+        fi
+        if [ -n "${g_adv}" ]; then
+            export GEYSER_BEDROCK_SIGNALING_ADVERTISE_ADDRESSES="${g_adv}"
+            log_info "Configured GeyserMC: port=${g_port}, transport=${GEYSER_BEDROCK_TRANSPORT}, advertise=${g_adv}"
+        else
+            log_info "Configured GeyserMC: port=${g_port}, transport=${GEYSER_BEDROCK_TRANSPORT}"
+        fi
+    else
+        log_warn "GeyserMC is installed, but CROSSPLAY_PORT is not set (Geyser defaults to 19132). Add a second Pterodactyl port allocation (TCP+UDP) and set CROSSPLAY_PORT so Bedrock NetherNet clients can connect."
+    fi
+}
+
 main() {
     detect_launch_target
     sync_java_config
+    configure_geyser_env
 
     local java_bin
     java_bin="$(select_java_binary)"

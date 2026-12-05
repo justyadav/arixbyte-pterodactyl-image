@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": null
     },
-    "exported_at": "2026-12-04T16:52:26+00:00",
+    "exported_at": "2026-12-05T14:32:27+00:00",
     "name": "ArixByte Minecraft Java & Bedrock",
     "author": "support@arixbyte.com",
     "description": "Custom Minecraft hosting environment supporting Java and Bedrock editions.",
@@ -12,8 +12,8 @@
         "pid_limit"
     ],
     "docker_images": {
-        "ArixByte Multi-Java & Bedrock (Latest)": "ghcr.io/justyadav/arixbyte-minecraft:latest",
-        "ArixByte Multi-Java & Bedrock (v1.0.0)": "ghcr.io/justyadav/arixbyte-minecraft:1.0.0"
+        "ArixByte Multi-Java and Bedrock Latest": "ghcr.io/justyadav/arixbyte-minecraft:latest",
+        "ArixByte Multi-Java and Bedrock 1.0.0": "ghcr.io/justyadav/arixbyte-minecraft:1.0.0"
     },
     "file_denylist": [],
     "startup": "if [ \"{{SERVER_EDITION}}\" = \"bedrock\" ] || [ \"{{BUILD_TYPE}}\" = \"bedrock\" ] || [ \"{{BUILD_TYPE}}\" = \"bedrock-preview\" ] || { [ \"{{SERVER_EDITION}}\" = \"auto\" ] && [ -x ./bedrock_server ] && [ ! -f \"{{SERVER_JARFILE}}\" ]; }; then exec /opt/arixbyte/start-bedrock.sh; else exec /opt/arixbyte/start-java.sh; fi",

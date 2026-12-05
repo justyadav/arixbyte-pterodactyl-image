@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -327,8 +328,8 @@ def build_egg() -> dict:
         "description": "Custom Minecraft hosting environment supporting Java and Bedrock editions.",
         "features": ["pid_limit"],
         "docker_images": {
-            "ArixByte Multi-Java & Bedrock (Latest)": "ghcr.io/justyadav/arixbyte-minecraft:latest",
-            "ArixByte Multi-Java & Bedrock (v1.0.0)": "ghcr.io/justyadav/arixbyte-minecraft:1.0.0",
+            "ArixByte Multi-Java and Bedrock Latest": "ghcr.io/justyadav/arixbyte-minecraft:latest",
+            "ArixByte Multi-Java and Bedrock 1.0.0": "ghcr.io/justyadav/arixbyte-minecraft:1.0.0",
         },
         "file_denylist": [],
         "startup": (
@@ -362,6 +363,8 @@ def validate_egg(egg: dict) -> None:
     assert isinstance(egg["docker_images"], dict) and len(egg["docker_images"]) > 0
     for k, v in egg["docker_images"].items():
         assert isinstance(k, str) and isinstance(v, str)
+        assert re.fullmatch(r"[\w#./\- ]+", k), f"Invalid docker_images label for Pterodactyl: {k!r}"
+        assert re.fullmatch(r"[a-z0-9._/\-:@]+", v), f"Invalid docker_images reference for Pterodactyl: {v!r}"
 
     reserved = {"SERVER_MEMORY", "SERVER_PORT", "SERVER_IP"}
     seen_env = set()

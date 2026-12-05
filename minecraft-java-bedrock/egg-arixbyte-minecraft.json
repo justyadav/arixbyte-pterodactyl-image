@@ -6,7 +6,7 @@
     },
     "exported_at": "2026-12-05T16:06:34+00:00",
     "name": "ArixByte Minecraft Java & Bedrock",
-    "author": "support@arixbyte.com",
+    "author": "support@enderbot.bond",
     "description": "Custom Minecraft hosting environment supporting Java and Bedrock editions.",
     "features": [
         "pid_limit"

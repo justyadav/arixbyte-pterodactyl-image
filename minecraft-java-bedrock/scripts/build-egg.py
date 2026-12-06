@@ -107,7 +107,7 @@ def build_egg() -> dict:
         make_var(
             "Accept Mojang EULA",
             "EULA",
-            "false",
+            "true",
             "Set to true to accept the Minecraft EULA (https://aka.ms/MinecraftEULA). Server will not start until accepted.",
             "required|string|in:true,false,1,0",
         ),
@@ -149,14 +149,14 @@ def build_egg() -> dict:
         make_var(
             "Install GeyserMC Addon",
             "INSTALL_GEYSER",
-            "false",
+            "true",
             "Automatically install GeyserMC plugin/mod for Bedrock cross-play on Paper/Purpur/Spigot/Fabric/NeoForge/Velocity (true/false).",
             "required|string|in:true,false,1,0",
         ),
         make_var(
             "Install Floodgate Addon",
             "INSTALL_FLOODGATE",
-            "false",
+            "true",
             "Automatically install Floodgate alongside GeyserMC for Bedrock player authentication (true/false).",
             "required|string|in:true,false,1,0",
         ),
@@ -171,8 +171,15 @@ def build_egg() -> dict:
             "GeyserMC Transport",
             "CROSSPLAY_TRANSPORT",
             "nethernet",
-            "Bedrock listener transport for GeyserMC: nethernet (default, uses single TCP+UDP port) or both (requires separate CROSSPLAY_WEBRTC_PORT).",
+            "Bedrock listener transport for GeyserMC: nethernet (default, single TCP+UDP port) or both (enables RakNet for older clients; add CROSSPLAY_WEBRTC_PORT for simultaneous NetherNet).",
             "required|string|in:nethernet,both",
+        ),
+        make_var(
+            "GeyserMC WebRTC UDP Port",
+            "CROSSPLAY_WEBRTC_PORT",
+            "",
+            "Optional separate UDP allocation port for NetherNet WebRTC when CROSSPLAY_TRANSPORT=both (RakNet uses CROSSPLAY_PORT, NetherNet UDP uses this port).",
+            "nullable|integer|min:1024|max:65535",
         ),
         make_var(
             "GeyserMC Advertise Address",
@@ -345,7 +352,7 @@ def build_egg() -> dict:
         },
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00"),
         "name": "ArixByte Minecraft Java & Bedrock",
-        "author": "support@arixbyte.com",
+        "author": "support@enderbot.bond",
         "description": "Custom Minecraft hosting environment supporting Java and Bedrock editions.",
         "features": ["pid_limit"],
         "docker_images": {

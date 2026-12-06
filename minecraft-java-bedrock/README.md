@@ -74,8 +74,9 @@ Pterodactyl Wings injects these automatically from the server's Build Allocation
 | `USE_AIKAR_FLAGS` | `false` | `true`, `false`, `1`, `0` | Appends Aikar's G1GC optimization flags. |
 | `INSTALL_GEYSER` | `false` | `true`, `false`, `1`, `0` | Auto-installs GeyserMC plugin/mod on compatible Java software. |
 | `INSTALL_FLOODGATE` | `false` | `true`, `false`, `1`, `0` | Auto-installs Floodgate plugin/mod alongside GeyserMC. |
-| `CROSSPLAY_PORT` | *(empty)* | Integer (`1024`–`65535`) | Second Pterodactyl allocation port (TCP+UDP) for GeyserMC NetherNet on Java servers. |
-| `CROSSPLAY_TRANSPORT` | `nethernet` | `nethernet`, `both` | GeyserMC Bedrock listener transport (`nethernet` uses one TCP+UDP port; `both` requires `CROSSPLAY_WEBRTC_PORT`). |
+| `CROSSPLAY_PORT` | *(empty)* | Integer (`1024`–`65535`) | Allocation port (TCP+UDP) for GeyserMC Bedrock listener (can share `SERVER_PORT` UDP when using RakNet via `CROSSPLAY_TRANSPORT=both`). |
+| `CROSSPLAY_TRANSPORT` | `nethernet` | `nethernet`, `both` | GeyserMC Bedrock listener transport (`nethernet` for 1.26.60+ NetherNet; `both` to enable RakNet for older clients like 1.26.45). |
+| `CROSSPLAY_WEBRTC_PORT` | *(empty)* | Integer (`1024`–`65535`) | Optional separate UDP port for NetherNet WebRTC when running `CROSSPLAY_TRANSPORT=both` alongside RakNet. |
 | `CROSSPLAY_ADVERTISE_ADDRESS` | *(empty)* | `host:port` or `ip:port` | Explicit NetherNet signaling advertise address (defaults to `<SERVER_PUBLIC_IP>:<CROSSPLAY_PORT>`). |
 | `ONLINE_MODE` | `true` | `true`, `false`, `1`, `0` | Enables Mojang/Xbox player authentication (`online-mode`). |
 | `MAX_PLAYERS` | `20` | Integer (`1`–`100000`) | Maximum concurrent players (`max-players`). |

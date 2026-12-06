@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": null
     },
-    "exported_at": "2026-12-05T16:06:34+00:00",
+    "exported_at": "2026-12-06T05:51:30+00:00",
     "name": "ArixByte Minecraft Java & Bedrock",
     "author": "support@enderbot.bond",
     "description": "Custom Minecraft hosting environment supporting Java and Bedrock editions.",
@@ -183,12 +183,22 @@
         },
         {
             "name": "GeyserMC Transport",
-            "description": "Bedrock listener transport for GeyserMC: nethernet (default, uses single TCP+UDP port) or both (requires separate CROSSPLAY_WEBRTC_PORT).",
+            "description": "Bedrock listener transport for GeyserMC: nethernet (default, single TCP+UDP port) or both (enables RakNet for older clients; add CROSSPLAY_WEBRTC_PORT for simultaneous NetherNet).",
             "env_variable": "CROSSPLAY_TRANSPORT",
             "default_value": "nethernet",
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|string|in:nethernet,both",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC WebRTC UDP Port",
+            "description": "Optional separate UDP allocation port for NetherNet WebRTC when CROSSPLAY_TRANSPORT=both (RakNet uses CROSSPLAY_PORT, NetherNet UDP uses this port).",
+            "env_variable": "CROSSPLAY_WEBRTC_PORT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|integer|min:1024|max:65535",
             "field_type": "text"
         },
         {

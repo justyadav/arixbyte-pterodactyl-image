@@ -1,0 +1,435 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-06T05:51:30+00:00",
+    "name": "ArixByte Minecraft Java & Bedrock",
+    "author": "support@enderbot.bond",
+    "description": "Custom Minecraft hosting environment supporting Java and Bedrock editions.",
+    "features": [
+        "pid_limit"
+    ],
+    "docker_images": {
+        "ArixByte Multi-Java and Bedrock Latest": "ghcr.io/justyadav/arixbyte-minecraft:latest",
+        "ArixByte Multi-Java and Bedrock 1.0.0": "ghcr.io/justyadav/arixbyte-minecraft:1.0.0"
+    },
+    "file_denylist": [],
+    "startup": "if [ \"{{SERVER_EDITION}}\" = \"bedrock\" ] || [ \"{{BUILD_TYPE}}\" = \"bedrock\" ] || [ \"{{BUILD_TYPE}}\" = \"bedrock-preview\" ] || { [ \"{{SERVER_EDITION}}\" = \"auto\" ] && [ -x ./bedrock_server ] && [ ! -f \"{{SERVER_JARFILE}}\" ]; }; then exec /opt/arixbyte/start-bedrock.sh; else exec /opt/arixbyte/start-java.sh; fi",
+    "config": {
+        "files": "{\n    \"server.properties\": {\n        \"parser\": \"properties\",\n        \"find\": {\n            \"server-port\": \"{{server.build.default.port}}\"\n        }\n    }\n}",
+        "startup": "{\n    \"done\": [\n        \"Done (\",\n        \"Server started.\",\n        \"Listening on \",\n        \"Started Geyser on \"\n    ],\n    \"userInteraction\": []\n}",
+        "logs": "{\n    \"custom\": false,\n    \"location\": \"logs/latest.log\"\n}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/usr/bin/env bash\n# ArixByte Minecraft Java & Bedrock Unified Installer Script\n# Compatible with Pterodactyl Wings installation containers and standalone testing.\n\nset -Eeuo pipefail\n\nINSTALL_DIR=\"${INSTALL_DIR:-/mnt/server}\"\nJAVA_BASE_DIR=\"${JAVA_BASE_DIR:-/opt/java}\"\nUA_API=\"ArixByte-Pterodactyl-Egg/1.0 (https://arixbyte.com)\"\nUA_BROWSER=\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\"\n\nTMP_WORK=\"$(mktemp -d /tmp/arixbyte-install.XXXXXX)\"\ncleanup() {\n    rm -rf \"${TMP_WORK}\"\n}\ntrap cleanup EXIT\n\nlog_info()  { printf '[ArixByte][INFO]  %s\\n' \"$*\" >&2; }\nlog_warn()  { printf '[ArixByte][WARN]  %s\\n' \"$*\" >&2; }\nlog_error() { printf '[ArixByte][ERROR] %s\\n' \"$*\" >&2; }\ndie()       { log_error \"$*\"; exit 1; }\n\non_err() {\n    local line=\"$1\"\n    log_error \"Installation failed unexpectedly at line ${line}.\"\n}\ntrap 'on_err $LINENO' ERR\n\nnormalize_bool() {\n    local val\n    val=\"$(printf '%s' \"${1:-}\" | tr '[:upper:]' '[:lower:]' | xargs)\"\n    case \"${val}\" in\n        1|true|yes|on|enabled)  printf 'true' ;;\n        0|false|no|off|disabled|\"\") printf 'false' ;;\n        *) printf 'false' ;;\n    esac\n}\n\nensure_dependencies() {\n    local missing=()\n    local cmd\n    for cmd in curl jq unzip git awk sha256sum sha1sum; do\n        if ! command -v \"${cmd}\" >/dev/null 2>&1; then\n            missing+=(\"${cmd}\")\n        fi\n    done\n\n    if [ \"${#missing[@]}\" -eq 0 ]; then\n        return 0\n    fi\n\n    if [ \"$(id -u)\" -ne 0 ]; then\n        die \"Missing required tools (${missing[*]}) and not running as root to install them.\"\n    fi\n\n    log_info \"Installing missing installer dependencies: ${missing[*]}...\"\n    export DEBIAN_FRONTEND=noninteractive\n    if command -v apt-get >/dev/null 2>&1; then\n        apt-get update -qq\n        apt-get install -y -qq --no-install-recommends \\\n            ca-certificates curl jq unzip git gawk coreutils >/dev/null\n        rm -rf /var/lib/apt/lists/*\n    elif command -v apk >/dev/null 2>&1; then\n        apk add --no-cache ca-certificates curl jq unzip git gawk coreutils >/dev/null\n    else\n        die \"Unsupported package manager. Cannot install missing tools: ${missing[*]}\"\n    fi\n}\n\ndownload_file() {\n    local url=\"$1\"\n    local dest=\"$2\"\n    local ua=\"${3:-${UA_API}}\"\n    local tmp_file=\"${TMP_WORK}/dl-$(date +%s%N)\"\n\n    log_info \"Downloading: ${url}\"\n    if ! curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 \\\n        -H \"User-Agent: ${ua}\" -o \"${tmp_file}\" \"${url}\"; then\n        die \"Failed to download from ${url}\"\n    fi\n\n    if [ ! -s \"${tmp_file}\" ]; then\n        die \"Downloaded file is empty from ${url}\"\n    fi\n\n    mkdir -p \"$(dirname \"${dest}\")\"\n    mv -f \"${tmp_file}\" \"${dest}\"\n}\n\nverify_checksum() {\n    local file=\"$1\"\n    local algo=\"$2\"\n    local expected=\"${3:-}\"\n\n    if [ -z \"${expected}\" ] || [ \"${expected}\" = \"null\" ]; then\n        return 0\n    fi\n\n    local actual=\"\"\n    case \"${algo}\" in\n        sha256) actual=\"$(sha256sum \"${file}\" | awk '{print $1}')\" ;;\n        sha1)   actual=\"$(sha1sum \"${file}\" | awk '{print $1}')\" ;;\n        md5)    actual=\"$(md5sum \"${file}\" | awk '{print $1}')\" ;;\n        *)      die \"Unsupported checksum algorithm: ${algo}\" ;;\n    esac\n\n    if [ \"${actual,,}\" != \"${expected,,}\" ]; then\n        die \"Checksum mismatch (${algo}) for ${file}: expected ${expected}, got ${actual}\"\n    fi\n    log_info \"Verified ${algo} checksum: ${actual}\"\n}\n\nupsert_property() {\n    local file=\"$1\"\n    local key=\"$2\"\n    local value=\"$3\"\n\n    [ -z \"${key}\" ] && return 0\n    touch \"${file}\"\n\n    PROP_KEY=\"${key}\" PROP_VAL=\"${value}\" awk '\n        BEGIN {\n            k = ENVIRON[\"PROP_KEY\"]\n            v = ENVIRON[\"PROP_VAL\"]\n            found = 0\n        }\n        index($0, k \"=\") == 1 {\n            print k \"=\" v\n            found = 1\n            next\n        }\n        { print }\n        END {\n            if (!found) {\n                print k \"=\" v\n            }\n        }\n    ' \"${file}\" > \"${file}.tmp\" && mv -f \"${file}.tmp\" \"${file}\"\n}\n\ndetect_arch() {\n    case \"$(uname -m)\" in\n        x86_64|amd64)  printf 'x64' ;;\n        aarch64|arm64) printf 'aarch64' ;;\n        *) die \"Unsupported CPU architecture: $(uname -m)\" ;;\n    esac\n}\n\n# Infer required Java major version from Minecraft version string\ninfer_java_major() {\n    local mc_ver=\"$1\"\n    local explicit_java=\"${2:-auto}\"\n\n    if [ -n \"${explicit_java}\" ] && [ \"${explicit_java,,}\" != \"auto\" ]; then\n        printf '%s' \"${explicit_java}\"\n        return 0\n    fi\n\n    if [ -z \"${mc_ver}\" ] || [ \"${mc_ver}\" = \"latest\" ]; then\n        printf '25'\n        return 0\n    fi\n\n    # Modern year-based Minecraft versions (e.g., 26.1, 26.2, 26.3, 27.x)\n    if [[ \"${mc_ver}\" =~ ^([0-9]{2})\\. ]] && [ \"${BASH_REMATCH[1]}\" -ge 26 ]; then\n        printf '25'\n        return 0\n    fi\n\n    # Legacy 1.x versions\n    if [[ \"${mc_ver}\" =~ ^1\\.([0-9]+)(\\.([0-9]+))? ]]; then\n        local minor=\"${BASH_REMATCH[1]}\"\n        local patch=\"${BASH_REMATCH[3]:-0}\"\n        if [ \"${minor}\" -ge 21 ]; then\n            printf '21'\n        elif [ \"${minor}\" -eq 20 ] && [ \"${patch}\" -ge 5 ]; then\n            printf '21'\n        elif [ \"${minor}\" -ge 18 ]; then\n            printf '17'\n        elif [ \"${minor}\" -eq 17 ]; then\n            printf '17'\n        else\n            printf '8'\n        fi\n        return 0\n    fi\n\n    printf '21'\n}\n\n# Ensure a Java binary (and optionally javac for BuildTools) of the required major version is available\nensure_java_tool() {\n    local major=\"$1\"\n    local need_jdk=\"${2:-false}\"\n\n    if [ -x \"${JAVA_BASE_DIR}/${major}/bin/java\" ]; then\n        if [ \"${need_jdk}\" = \"false\" ] || [ -x \"${JAVA_BASE_DIR}/${major}/bin/javac\" ]; then\n            printf '%s/%s/bin/java' \"${JAVA_BASE_DIR}\" \"${major}\"\n            return 0\n        fi\n    fi\n\n    local sys_java\n    sys_java=\"$(command -v java || true)\"\n    if [ -n \"${sys_java}\" ]; then\n        local ver_out sys_major\n        ver_out=\"$(\"${sys_java}\" -version 2>&1 | head -n 1 || true)\"\n        if [[ \"${ver_out}\" =~ \\\"1\\.8\\. ]]; then\n            sys_major=\"8\"\n        elif [[ \"${ver_out}\" =~ \\\"([0-9]+) ]]; then\n            sys_major=\"${BASH_REMATCH[1]}\"\n        else\n            sys_major=\"0\"\n        fi\n        if [ \"${sys_major}\" = \"${major}\" ]; then\n            if [ \"${need_jdk}\" = \"false\" ] || command -v javac >/dev/null 2>&1; then\n                printf '%s' \"${sys_java}\"\n                return 0\n            fi\n        fi\n    fi\n\n    local jdk_dir=\"${TMP_WORK}/jdk-${major}\"\n    if [ ! -x \"${jdk_dir}/bin/java\" ]; then\n        local arch adoptium_url pkg_type=\"jre\"\n        arch=\"$(detect_arch)\"\n        [ \"${need_jdk}\" = \"true\" ] && pkg_type=\"jdk\"\n        adoptium_url=\"https://api.adoptium.net/v3/binary/latest/${major}/ga/linux/${arch}/${pkg_type}/hotspot/normal/eclipse\"\n        log_info \"Fetching Eclipse Temurin Java ${major} (${pkg_type}) for installer step...\"\n        local archive=\"${TMP_WORK}/temurin-${major}.tar.gz\"\n        download_file \"${adoptium_url}\" \"${archive}\" \"${UA_API}\"\n        mkdir -p \"${jdk_dir}\"\n        tar -xzf \"${archive}\" -C \"${jdk_dir}\" --strip-components=1\n        rm -f \"${archive}\"\n    fi\n\n    printf '%s/bin/java' \"${jdk_dir}\"\n}\n\nfetch_mojang_manifest() {\n    local out=\"${TMP_WORK}/mojang_manifest.json\"\n    if [ ! -s \"${out}\" ]; then\n        download_file \"https://piston-meta.mojang.com/mc/game/version_manifest_v2.json\" \"${out}\" \"${UA_API}\"\n    fi\n    printf '%s' \"${out}\"\n}\n\nresolve_mojang_version_info() {\n    local requested=\"$1\"\n    local manifest\n    manifest=\"$(fetch_mojang_manifest)\"\n\n    local resolved=\"${requested}\"\n    if [ \"${requested,,}\" = \"latest\" ] || [ -z \"${requested}\" ]; then\n        resolved=\"$(jq -r '.latest.release' \"${manifest}\")\"\n    elif [ \"${requested,,}\" = \"snapshot\" ] || [ \"${requested,,}\" = \"latest-snapshot\" ]; then\n        resolved=\"$(jq -r '.latest.snapshot' \"${manifest}\")\"\n    fi\n\n    local ver_url\n    ver_url=\"$(jq -r --arg v \"${resolved}\" '.versions[] | select(.id == $v) | .url' \"${manifest}\" | head -n 1)\"\n    if [ -z \"${ver_url}\" ] || [ \"${ver_url}\" = \"null\" ]; then\n        return 1\n    fi\n\n    local ver_json=\"${TMP_WORK}/mojang-${resolved}.json\"\n    download_file \"${ver_url}\" \"${ver_json}\" \"${UA_API}\"\n    printf '%s|%s' \"${resolved}\" \"${ver_json}\"\n}\n\nresolve_java_major_for_mc() {\n    local mc_ver=\"$1\"\n    local explicit_java=\"${2:-auto}\"\n    if [ -n \"${explicit_java}\" ] && [ \"${explicit_java,,}\" != \"auto\" ]; then\n        printf '%s' \"${explicit_java}\"\n        return 0\n    fi\n\n    local info mj_java=\"\"\n    if info=\"$(resolve_mojang_version_info \"${mc_ver}\" 2>/dev/null || true)\" && [ -n \"${info}\" ]; then\n        mj_java=\"$(jq -r '.javaVersion.majorVersion // empty' \"${info#*|}\")\"\n    fi\n    if [ -n \"${mj_java}\" ]; then\n        printf '%s' \"${mj_java}\"\n    else\n        infer_java_major \"${mc_ver}\" \"auto\"\n    fi\n}\n\ninstall_papermc_project() {\n    local project=\"$1\"\n    local req_ver=\"$2\"\n    local dest_jar=\"$3\"\n    local api_base=\"https://fill.papermc.io/v3/projects/${project}\"\n    local proj_json=\"${TMP_WORK}/${project}_project.json\"\n\n    download_file \"${api_base}\" \"${proj_json}\" \"${UA_API}\"\n\n    local mc_ver=\"${req_ver}\"\n    if [ -z \"${mc_ver}\" ] || [ \"${mc_ver,,}\" = \"latest\" ]; then\n        mc_ver=\"$(jq -r '\n            [.versions | to_entries[] | .value[]]\n            | (map(select(test(\"^[0-9]+(\\\\.[0-9]+)+$\"))) | first) // first\n        ' \"${proj_json}\")\"\n        if [ -z \"${mc_ver}\" ] || [ \"${mc_ver}\" = \"null\" ]; then\n            die \"Unable to determine latest ${project} version.\"\n        fi\n        log_info \"Resolved latest ${project} version: ${mc_ver}\"\n    else\n        local exists\n        exists=\"$(jq -r --arg v \"${mc_ver}\" '[.versions | to_entries[] | .value[]] | index($v) != null' \"${proj_json}\")\"\n        if [ \"${exists}\" != \"true\" ]; then\n            local available\n            available=\"$(jq -r '[.versions | to_entries[] | .value[]] | .[0:15] | join(\", \")' \"${proj_json}\")\"\n            die \"Requested ${project} version '${mc_ver}' was not found. Recent available versions: ${available}\"\n        fi\n    fi\n\n    local builds_json=\"${TMP_WORK}/${project}_${mc_ver}_builds.json\"\n    download_file \"${api_base}/versions/${mc_ver}/builds\" \"${builds_json}\" \"${UA_API}\"\n\n    local build_id=\"${BUILD_NUMBER:-latest}\"\n    local build_obj\n    if [ -z \"${build_id}\" ] || [ \"${build_id,,}\" = \"latest\" ]; then\n        build_obj=\"$(jq -c '\n            (map(select(.channel == \"STABLE\")) | first)\n            // first\n            // empty\n        ' \"${builds_json}\")\"\n    else\n        build_obj=\"$(jq -c --argjson b \"${build_id}\" 'map(select(.id == $b)) | first // empty' \"${builds_json}\")\"\n    fi\n\n    if [ -z \"${build_obj}\" ]; then\n        die \"No builds found for ${project} ${mc_ver} (build=${build_id}).\"\n    fi\n\n    local resolved_build channel dl_url dl_sha256\n    resolved_build=\"$(printf '%s' \"${build_obj}\" | jq -r '.id')\"\n    channel=\"$(printf '%s' \"${build_obj}\" | jq -r '.channel')\"\n    dl_url=\"$(printf '%s' \"${build_obj}\" | jq -r '.downloads[\"server:default\"].url')\"\n    dl_sha256=\"$(printf '%s' \"${build_obj}\" | jq -r '.downloads[\"server:default\"].checksums.sha256 // empty')\"\n\n    if [ -z \"${dl_url}\" ] || [ \"${dl_url}\" = \"null\" ]; then\n        die \"No server download URL in ${project} build ${resolved_build}.\"\n    fi\n    if [ \"${channel}\" != \"STABLE\" ]; then\n        log_warn \"Using ${project} ${mc_ver} build #${resolved_build} (channel=${channel}).\"\n    fi\n\n    download_file \"${dl_url}\" \"${dest_jar}\" \"${UA_API}\"\n    verify_checksum \"${dest_jar}\" \"sha256\" \"${dl_sha256}\"\n\n    RESOLVED_MC_VERSION=\"${mc_ver}\"\n    if [ \"${project}\" = \"velocity\" ]; then\n        RESOLVED_JAVA_MAJOR=\"21\"\n    else\n        RESOLVED_JAVA_MAJOR=\"$(resolve_java_major_for_mc \"${mc_ver}\" \"auto\")\"\n    fi\n}\n\ninstall_purpur() {\n    local req_ver=\"$1\"\n    local dest_jar=\"$2\"\n    local proj_json=\"${TMP_WORK}/purpur_project.json\"\n    download_file \"https://api.purpurmc.org/v2/purpur\" \"${proj_json}\" \"${UA_API}\"\n\n    local mc_ver=\"${req_ver}\"\n    if [ -z \"${mc_ver}\" ] || [ \"${mc_ver,,}\" = \"latest\" ]; then\n        mc_ver=\"$(jq -r '.metadata.current // (.versions | last)' \"${proj_json}\")\"\n        log_info \"Resolved latest Purpur version: ${mc_ver}\"\n    else\n        local exists\n        exists=\"$(jq -r --arg v \"${mc_ver}\" '.versions | index($v) != null' \"${proj_json}\")\"\n        if [ \"${exists}\" != \"true\" ]; then\n            local available\n            available=\"$(jq -r '.versions | reverse | .[0:15] | join(\", \")' \"${proj_json}\")\"\n            die \"Requested Purpur version '${mc_ver}' was not found. Recent available versions: ${available}\"\n        fi\n    fi\n\n    local build=\"${BUILD_NUMBER:-latest}\"\n    if [ -z \"${build}\" ]; then\n        build=\"latest\"\n    fi\n    local build_meta=\"${TMP_WORK}/purpur_${mc_ver}_${build}.json\"\n    download_file \"https://api.purpurmc.org/v2/purpur/${mc_ver}/${build}\" \"${build_meta}\" \"${UA_API}\"\n\n    local md5_expected\n    md5_expected=\"$(jq -r '.md5 // empty' \"${build_meta}\")\"\n    download_file \"https://api.purpurmc.org/v2/purpur/${mc_ver}/${build}/download\" \"${dest_jar}\" \"${UA_API}\"\n    verify_checksum \"${dest_jar}\" \"md5\" \"${md5_expected}\"\n\n    RESOLVED_MC_VERSION=\"${mc_ver}\"\n    RESOLVED_JAVA_MAJOR=\"$(resolve_java_major_for_mc \"${mc_ver}\" \"auto\")\"\n}\n\ninstall_vanilla() {\n    local req_ver=\"$1\"\n    local dest_jar=\"$2\"\n    local info\n    if ! info=\"$(resolve_mojang_version_info \"${req_ver}\")\"; then\n        die \"Requested Vanilla version '${req_ver}' was not found in Mojang's manifest.\"\n    fi\n\n    local mc_ver=\"${info%%|*}\"\n    local ver_json=\"${info#*|}\"\n    local dl_url dl_sha1\n    dl_url=\"$(jq -r '.downloads.server.url // empty' \"${ver_json}\")\"\n    dl_sha1=\"$(jq -r '.downloads.server.sha1 // empty' \"${ver_json}\")\"\n    if [ -z \"${dl_url}\" ]; then\n        die \"Vanilla version '${mc_ver}' does not provide a server JAR.\"\n    fi\n\n    download_file \"${dl_url}\" \"${dest_jar}\" \"${UA_API}\"\n    verify_checksum \"${dest_jar}\" \"sha1\" \"${dl_sha1}\"\n\n    RESOLVED_MC_VERSION=\"${mc_ver}\"\n    RESOLVED_JAVA_MAJOR=\"$(jq -r '.javaVersion.majorVersion // empty' \"${ver_json}\")\"\n    if [ -z \"${RESOLVED_JAVA_MAJOR:-}\" ]; then\n        RESOLVED_JAVA_MAJOR=\"$(infer_java_major \"${mc_ver}\" \"auto\")\"\n    fi\n}\n\ninstall_fabric() {\n    local req_ver=\"$1\"\n    local dest_jar=\"$2\"\n    local games_json=\"${TMP_WORK}/fabric_games.json\"\n    local loaders_json=\"${TMP_WORK}/fabric_loaders.json\"\n    local installers_json=\"${TMP_WORK}/fabric_installers.json\"\n\n    download_file \"https://meta.fabricmc.net/v2/versions/game\" \"${games_json}\" \"${UA_API}\"\n    download_file \"https://meta.fabricmc.net/v2/versions/loader\" \"${loaders_json}\" \"${UA_API}\"\n    download_file \"https://meta.fabricmc.net/v2/versions/installer\" \"${installers_json}\" \"${UA_API}\"\n\n    local mc_ver=\"${req_ver}\"\n    if [ -z \"${mc_ver}\" ] || [ \"${mc_ver,,}\" = \"latest\" ]; then\n        mc_ver=\"$(jq -r 'map(select(.stable == true)) | first | .version' \"${games_json}\")\"\n        log_info \"Resolved latest Fabric-supported Minecraft version: ${mc_ver}\"\n    else\n        local exists\n        exists=\"$(jq -r --arg v \"${mc_ver}\" 'map(select(.version == $v)) | length > 0' \"${games_json}\")\"\n        if [ \"${exists}\" != \"true\" ]; then\n            die \"Requested Minecraft version '${mc_ver}' is not supported by Fabric.\"\n        fi\n    fi\n\n    local loader_ver=\"${LOADER_VERSION:-latest}\"\n    if [ -z \"${loader_ver}\" ] || [ \"${loader_ver,,}\" = \"latest\" ]; then\n        loader_ver=\"$(jq -r '(map(select(.stable == true)) | first | .version) // (first | .version)' \"${loaders_json}\")\"\n    else\n        local l_exists\n        l_exists=\"$(jq -r --arg v \"${loader_ver}\" 'map(select(.version == $v)) | length > 0' \"${loaders_json}\")\"\n        if [ \"${l_exists}\" != \"true\" ]; then\n            die \"Requested Fabric Loader version '${loader_ver}' was not found.\"\n        fi\n    fi\n\n    local installer_ver\n    installer_ver=\"$(jq -r '(map(select(.stable == true)) | first | .version) // (first | .version)' \"${installers_json}\")\"\n\n    local dl_url=\"https://meta.fabricmc.net/v2/versions/loader/${mc_ver}/${loader_ver}/${installer_ver}/server/jar\"\n    download_file \"${dl_url}\" \"${dest_jar}\" \"${UA_API}\"\n\n    RESOLVED_MC_VERSION=\"${mc_ver}\"\n    RESOLVED_JAVA_MAJOR=\"$(resolve_java_major_for_mc \"${mc_ver}\" \"auto\")\"\n}\n\ninstall_spigot() {\n    local req_ver=\"$1\"\n    local dest_jar=\"$2\"\n    local mc_ver=\"${req_ver}\"\n\n    if [ -z \"${mc_ver}\" ] || [ \"${mc_ver,,}\" = \"latest\" ]; then\n        local manifest\n        manifest=\"$(fetch_mojang_manifest)\"\n        mc_ver=\"$(jq -r '.latest.release' \"${manifest}\")\"\n        log_info \"Resolved latest Minecraft release for Spigot BuildTools: ${mc_ver}\"\n    fi\n\n    local req_java\n    req_java=\"$(resolve_java_major_for_mc \"${mc_ver}\" \"${JAVA_VERSION:-auto}\")\"\n\n    local java_bin\n    java_bin=\"$(ensure_java_tool \"${req_java}\" \"true\")\"\n    local bt_dir=\"${TMP_WORK}/buildtools\"\n    mkdir -p \"${bt_dir}\"\n    download_file \"https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar\" \\\n        \"${bt_dir}/BuildTools.jar\" \"${UA_API}\"\n\n    log_info \"Compiling Spigot ${mc_ver} with official BuildTools (Java ${req_java})...\"\n    local bt_out=\"${TMP_WORK}/spigot-out\"\n    mkdir -p \"${bt_out}\"\n    (\n        cd \"${bt_dir}\"\n        PATH=\"$(dirname \"${java_bin}\"):${PATH}\" \"${java_bin}\" -Xmx1536M -jar BuildTools.jar \\\n            --rev \"${mc_ver}\" --compile spigot --output-dir \"${bt_out}\"\n    ) || die \"Spigot BuildTools failed for version '${mc_ver}'. Verify that Spigot supports this Minecraft version.\"\n\n    local built_jar\n    built_jar=\"$(find \"${bt_out}\" -maxdepth 1 -type f -name 'spigot-*.jar' | head -n 1)\"\n    [ -z \"${built_jar}\" ] && die \"BuildTools finished but no spigot-*.jar was generated.\"\n    mv -f \"${built_jar}\" \"${dest_jar}\"\n\n    RESOLVED_MC_VERSION=\"${mc_ver}\"\n    RESOLVED_JAVA_MAJOR=\"${req_java}\"\n}\n\ninstall_forge() {\n    local req_ver=\"$1\"\n    local promos_json=\"${TMP_WORK}/forge_promos.json\"\n    download_file \"https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json\" \"${promos_json}\" \"${UA_API}\"\n\n    local mc_ver=\"${req_ver}\"\n    if [ -z \"${mc_ver}\" ] || [ \"${mc_ver,,}\" = \"latest\" ]; then\n        local manifest\n        manifest=\"$(fetch_mojang_manifest)\"\n        mc_ver=\"$(jq -r '.latest.release' \"${manifest}\")\"\n        local has_promo\n        has_promo=\"$(jq -r --arg v \"${mc_ver}\" '.promos[$v + \"-recommended\"] // .promos[$v + \"-latest\"] // empty' \"${promos_json}\")\"\n        if [ -z \"${has_promo}\" ]; then\n            mc_ver=\"$(jq -r '\n                [.promos | keys[] | capture(\"^(?<mc>.+)-(recommended|latest)$\").mc]\n                | unique | last\n            ' \"${promos_json}\")\"\n        fi\n        log_info \"Resolved latest Forge-supported Minecraft version: ${mc_ver}\"\n    fi\n\n    local forge_ver=\"${LOADER_VERSION:-latest}\"\n    if [ -z \"${forge_ver}\" ] || [ \"${forge_ver,,}\" = \"latest\" ]; then\n        forge_ver=\"$(jq -r --arg v \"${mc_ver}\" '.promos[$v + \"-recommended\"] // .promos[$v + \"-latest\"] // empty' \"${promos_json}\")\"\n        [ -z \"${forge_ver}\" ] && die \"No Forge release found for Minecraft version '${mc_ver}'.\"\n    fi\n\n    local installer_url=\"https://maven.minecraftforge.net/net/minecraftforge/forge/${mc_ver}-${forge_ver}/forge-${mc_ver}-${forge_ver}-installer.jar\"\n    local installer_jar=\"${TMP_WORK}/forge-installer.jar\"\n    download_file \"${installer_url}\" \"${installer_jar}\" \"${UA_API}\"\n\n    local req_java\n    req_java=\"$(resolve_java_major_for_mc \"${mc_ver}\" \"${JAVA_VERSION:-auto}\")\"\n\n    local java_bin\n    java_bin=\"$(ensure_java_tool \"${req_java}\" \"false\")\"\n\n    log_info \"Running Forge ${mc_ver}-${forge_ver} server installer (Java ${req_java})...\"\n    (\n        cd \"${INSTALL_DIR}\"\n        \"${java_bin}\" -jar \"${installer_jar}\" --installServer\n    ) || die \"Forge installer failed for ${mc_ver}-${forge_ver}.\"\n\n    rm -f \"${INSTALL_DIR}/forge-${mc_ver}-${forge_ver}-installer.jar.log\"\n\n    local unix_args\n    unix_args=\"$(find \"${INSTALL_DIR}/libraries/net/minecraftforge/forge\" -name 'unix_args.txt' 2>/dev/null | sort -V | tail -n 1 || true)\"\n    if [ -n \"${unix_args}\" ]; then\n        RESOLVED_UNIX_ARGS=\"${unix_args#${INSTALL_DIR}/}\"\n        log_info \"Detected modern Forge unix_args: ${RESOLVED_UNIX_ARGS}\"\n    else\n        local legacy_jar\n        legacy_jar=\"$(find \"${INSTALL_DIR}\" -maxdepth 1 -type f \\( -name \"forge-${mc_ver}-${forge_ver}*.jar\" ! -name \"*installer*\" \\) | head -n 1 || true)\"\n        if [ -z \"${legacy_jar}\" ]; then\n            die \"Forge installation completed but neither unix_args.txt nor server JAR was found.\"\n        fi\n        cp -f \"${legacy_jar}\" \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n    fi\n\n    RESOLVED_MC_VERSION=\"${mc_ver}\"\n    RESOLVED_JAVA_MAJOR=\"${req_java}\"\n}\n\ninstall_neoforge() {\n    local req_ver=\"$1\"\n    local nf_json=\"${TMP_WORK}/neoforge_versions.json\"\n    download_file \"https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge\" \"${nf_json}\" \"${UA_API}\"\n\n    local mc_ver=\"${req_ver}\"\n    local prefix=\"\"\n    if [ -z \"${mc_ver}\" ] || [ \"${mc_ver,,}\" = \"latest\" ]; then\n        local manifest\n        manifest=\"$(fetch_mojang_manifest)\"\n        mc_ver=\"$(jq -r '.latest.release' \"${manifest}\")\"\n    fi\n\n    if [[ \"${mc_ver}\" =~ ^1\\.(.+)$ ]]; then\n        prefix=\"${BASH_REMATCH[1]}.\"\n    else\n        prefix=\"${mc_ver}.\"\n    fi\n\n    local nf_ver=\"${LOADER_VERSION:-latest}\"\n    if [ -z \"${nf_ver}\" ] || [ \"${nf_ver,,}\" = \"latest\" ]; then\n        nf_ver=\"$(jq -r --arg p \"${prefix}\" '\n            [.versions[] | select(startswith($p))]\n            | (map(select((contains(\"beta\") or contains(\"alpha\")) | not)) | last)\n              // last\n              // empty\n        ' \"${nf_json}\")\"\n        if [ -z \"${nf_ver}\" ] && [ \"${req_ver,,}\" = \"latest\" ]; then\n            nf_ver=\"$(jq -r '[.versions[] | select((contains(\"beta\") or contains(\"alpha\")) | not)] | last // (.versions | last)' \"${nf_json}\")\"\n        fi\n        if [ -z \"${nf_ver}\" ]; then\n            die \"No NeoForge version found matching Minecraft '${mc_ver}' (prefix '${prefix}').\"\n        fi\n    fi\n\n    log_info \"Resolved NeoForge version: ${nf_ver} (Minecraft ${mc_ver})\"\n    local installer_url=\"https://maven.neoforged.net/releases/net/neoforged/neoforge/${nf_ver}/neoforge-${nf_ver}-installer.jar\"\n    local installer_jar=\"${TMP_WORK}/neoforge-installer.jar\"\n    download_file \"${installer_url}\" \"${installer_jar}\" \"${UA_API}\"\n\n    local req_java\n    req_java=\"$(resolve_java_major_for_mc \"${mc_ver}\" \"${JAVA_VERSION:-auto}\")\"\n\n    local java_bin\n    java_bin=\"$(ensure_java_tool \"${req_java}\" \"false\")\"\n\n    log_info \"Running NeoForge ${nf_ver} server installer (Java ${req_java})...\"\n    (\n        cd \"${INSTALL_DIR}\"\n        \"${java_bin}\" -jar \"${installer_jar}\" --installServer\n    ) || die \"NeoForge installer failed for ${nf_ver}.\"\n\n    local unix_args\n    unix_args=\"$(find \"${INSTALL_DIR}/libraries/net/neoforged/neoforge/${nf_ver}\" -name 'unix_args.txt' 2>/dev/null | head -n 1 || true)\"\n    if [ -z \"${unix_args}\" ]; then\n        unix_args=\"$(find \"${INSTALL_DIR}/libraries/net/neoforged/neoforge\" -name 'unix_args.txt' 2>/dev/null | sort -V | tail -n 1 || true)\"\n    fi\n    if [ -z \"${unix_args}\" ]; then\n        die \"NeoForge installer finished but unix_args.txt was not found.\"\n    fi\n\n    RESOLVED_UNIX_ARGS=\"${unix_args#${INSTALL_DIR}/}\"\n    RESOLVED_MC_VERSION=\"${mc_ver}\"\n    RESOLVED_JAVA_MAJOR=\"${req_java}\"\n}\n\ninstall_geyser_standalone() {\n    local dest_jar=\"$1\"\n    local build_json=\"${TMP_WORK}/geyser_build.json\"\n    download_file \"https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest\" \"${build_json}\" \"${UA_API}\"\n\n    local sha256\n    sha256=\"$(jq -r '.downloads.standalone.sha256 // empty' \"${build_json}\")\"\n    download_file \"https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/standalone\" \"${dest_jar}\" \"${UA_API}\"\n    verify_checksum \"${dest_jar}\" \"sha256\" \"${sha256}\"\n\n    RESOLVED_MC_VERSION=\"$(jq -r '.version // \"latest\"' \"${build_json}\")\"\n    RESOLVED_JAVA_MAJOR=\"21\"\n}\n\ninstall_geyser_addon() {\n    local build_type=\"$1\"\n    local install_geyser install_floodgate\n    install_geyser=\"$(normalize_bool \"${INSTALL_GEYSER:-0}\")\"\n    install_floodgate=\"$(normalize_bool \"${INSTALL_FLOODGATE:-0}\")\"\n\n    if [ \"${install_geyser}\" != \"true\" ] && [ \"${install_floodgate}\" != \"true\" ]; then\n        return 0\n    fi\n\n    local platform=\"\" target_dir=\"\"\n    case \"${build_type}\" in\n        paper|purpur|spigot) platform=\"spigot\";   target_dir=\"${INSTALL_DIR}/plugins\" ;;\n        velocity)            platform=\"velocity\"; target_dir=\"${INSTALL_DIR}/plugins\" ;;\n        fabric)              platform=\"fabric\";   target_dir=\"${INSTALL_DIR}/mods\" ;;\n        neoforge)            platform=\"neoforge\"; target_dir=\"${INSTALL_DIR}/mods\" ;;\n        *)\n            log_warn \"GeyserMC/Floodgate addon auto-install is not applicable for build type '${build_type}'; skipping.\"\n            return 0\n            ;;\n    esac\n\n    mkdir -p \"${target_dir}\"\n\n    if [ \"${install_geyser}\" = \"true\" ]; then\n        local g_json=\"${TMP_WORK}/geyser_addon.json\"\n        download_file \"https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest\" \"${g_json}\" \"${UA_API}\"\n        local g_name g_sha\n        g_name=\"$(jq -r --arg p \"${platform}\" '.downloads[$p].name // empty' \"${g_json}\")\"\n        g_sha=\"$(jq -r --arg p \"${platform}\" '.downloads[$p].sha256 // empty' \"${g_json}\")\"\n        if [ -n \"${g_name}\" ]; then\n            download_file \"https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/${platform}\" \\\n                \"${target_dir}/${g_name}\" \"${UA_API}\"\n            verify_checksum \"${target_dir}/${g_name}\" \"sha256\" \"${g_sha}\"\n        fi\n    fi\n\n    if [ \"${install_floodgate}\" = \"true\" ]; then\n        local f_json=\"${TMP_WORK}/floodgate_addon.json\"\n        download_file \"https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest\" \"${f_json}\" \"${UA_API}\"\n        local f_name f_sha\n        f_name=\"$(jq -r --arg p \"${platform}\" '.downloads[$p].name // empty' \"${f_json}\")\"\n        f_sha=\"$(jq -r --arg p \"${platform}\" '.downloads[$p].sha256 // empty' \"${f_json}\")\"\n        if [ -n \"${f_name}\" ]; then\n            download_file \"https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/${platform}\" \\\n                \"${target_dir}/${f_name}\" \"${UA_API}\"\n            verify_checksum \"${target_dir}/${f_name}\" \"sha256\" \"${f_sha}\"\n        fi\n    fi\n    return 0\n}\n\nconfigure_java_files() {\n    local build_type=\"$1\"\n    local eula_enabled\n    eula_enabled=\"$(normalize_bool \"${EULA:-false}\")\"\n\n    # Never force-accept EULA unless user explicitly enabled EULA\n    if [ \"${build_type}\" != \"velocity\" ] && [ \"${build_type}\" != \"geyser\" ]; then\n        if [ \"${eula_enabled}\" = \"true\" ]; then\n            printf 'eula=true\\n' > \"${INSTALL_DIR}/eula.txt\"\n            log_info \"EULA accepted via EULA environment variable.\"\n        elif [ ! -f \"${INSTALL_DIR}/eula.txt\" ]; then\n            printf 'eula=false\\n' > \"${INSTALL_DIR}/eula.txt\"\n            log_warn \"EULA is not enabled (EULA=${EULA:-false}). Set EULA=true to accept Mojang's EULA.\"\n        fi\n\n        local props=\"${INSTALL_DIR}/server.properties\"\n        upsert_property \"${props}\" \"server-port\" \"${SERVER_PORT:-25565}\"\n        upsert_property \"${props}\" \"online-mode\" \"$(normalize_bool \"${ONLINE_MODE:-true}\")\"\n        upsert_property \"${props}\" \"max-players\" \"${MAX_PLAYERS:-20}\"\n        upsert_property \"${props}\" \"view-distance\" \"${VIEW_DISTANCE:-10}\"\n        upsert_property \"${props}\" \"simulation-distance\" \"${SIMULATION_DISTANCE:-10}\"\n        upsert_property \"${props}\" \"difficulty\" \"${DIFFICULTY:-normal}\"\n        upsert_property \"${props}\" \"gamemode\" \"${GAMEMODE:-survival}\"\n        upsert_property \"${props}\" \"pvp\" \"$(normalize_bool \"${PVP:-true}\")\"\n        upsert_property \"${props}\" \"motd\" \"${MOTD:-A Minecraft Server powered by ArixByte}\"\n        upsert_property \"${props}\" \"allow-flight\" \"$(normalize_bool \"${ALLOW_FLIGHT:-false}\")\"\n    fi\n}\n\ninstall_bedrock() {\n    local build_type=\"$1\"\n    local arch\n    arch=\"$(uname -m)\"\n    if [ \"${arch}\" != \"x86_64\" ] && [ \"${arch}\" != \"amd64\" ]; then\n        die \"Official Minecraft Bedrock Dedicated Server Linux binaries are x86_64-only (detected ${arch}).\"\n    fi\n\n    local req_ver=\"${BEDROCK_VERSION:-latest}\"\n    [ -z \"${req_ver}\" ] && req_ver=\"latest\"\n    if [ \"${build_type}\" = \"bedrock-preview\" ] && [ \"${req_ver,,}\" = \"latest\" ]; then\n        req_ver=\"preview\"\n    fi\n\n    local dl_url=\"\"\n    local resolved_ver=\"${req_ver}\"\n    if [ \"${req_ver,,}\" = \"latest\" ] || [ \"${req_ver,,}\" = \"preview\" ]; then\n        local links_json=\"${TMP_WORK}/bedrock_links.json\"\n        download_file \"https://net-secondary.web.minecraft-services.net/api/v1.0/download/links\" \"${links_json}\" \"${UA_API}\"\n        local link_type=\"serverBedrockLinux\"\n        if [ \"${req_ver,,}\" = \"preview\" ]; then\n            link_type=\"serverBedrockPreviewLinux\"\n        fi\n        dl_url=\"$(jq -r --arg t \"${link_type}\" '.result.links[] | select(.downloadType == $t) | .downloadUrl' \"${links_json}\" | head -n 1)\"\n        if [ -z \"${dl_url}\" ] || [ \"${dl_url}\" = \"null\" ]; then\n            die \"Failed to locate ${link_type} URL from Minecraft services API.\"\n        fi\n        if [[ \"${dl_url}\" =~ bedrock-server-([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+)\\.zip ]]; then\n            resolved_ver=\"${BASH_REMATCH[1]}\"\n        fi\n    else\n        if [[ ! \"${req_ver}\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+)?$ ]]; then\n            die \"Invalid BEDROCK_VERSION '${req_ver}'. Use 'latest', 'preview', or a version like '1.26.66.1'.\"\n        fi\n        dl_url=\"https://www.minecraft.net/bedrockdedicatedserver/bin-linux/bedrock-server-${req_ver}.zip\"\n    fi\n\n    local zip_file=\"${TMP_WORK}/bedrock-server.zip\"\n    download_file \"${dl_url}\" \"${zip_file}\" \"${UA_BROWSER}\"\n\n    local extract_dir=\"${TMP_WORK}/bds-extract\"\n    mkdir -p \"${extract_dir}\"\n    unzip -q -o \"${zip_file}\" -d \"${extract_dir}\"\n    rm -f \"${zip_file}\"\n\n    if [ ! -f \"${extract_dir}/bedrock_server\" ]; then\n        die \"Extracted Bedrock archive does not contain bedrock_server binary.\"\n    fi\n\n    log_info \"Installing Bedrock Dedicated Server ${resolved_ver} while preserving existing worlds and config...\"\n    mkdir -p \"${INSTALL_DIR}/worlds\"\n\n    # Move/update engine files and resource/behavior packs, NEVER overwriting user configs or worlds\n    local item base\n    shopt -s dotglob nullglob\n    for item in \"${extract_dir}\"/*; do\n        base=\"$(basename \"${item}\")\"\n        case \"${base}\" in\n            worlds)\n                continue\n                ;;\n            server.properties|allowlist.json|permissions.json|whitelist.json)\n                if [ ! -e \"${INSTALL_DIR}/${base}\" ]; then\n                    mv -f \"${item}\" \"${INSTALL_DIR}/${base}\"\n                else\n                    log_info \"Preserving existing ${base}\"\n                fi\n                ;;\n            *)\n                rm -rf \"${INSTALL_DIR:?}/${base}\"\n                mv -f \"${item}\" \"${INSTALL_DIR}/${base}\"\n                ;;\n        esac\n    done\n    shopt -u dotglob nullglob\n\n    chmod 755 \"${INSTALL_DIR}/bedrock_server\"\n\n    local props=\"${INSTALL_DIR}/server.properties\"\n    local port=\"${SERVER_PORT:-19132}\"\n    upsert_property \"${props}\" \"server-name\" \"${SERVER_NAME:-ArixByte Bedrock Server}\"\n    upsert_property \"${props}\" \"gamemode\" \"${GAMEMODE:-survival}\"\n    upsert_property \"${props}\" \"difficulty\" \"${DIFFICULTY:-normal}\"\n    upsert_property \"${props}\" \"allow-cheats\" \"$(normalize_bool \"${ALLOW_CHEATS:-false}\")\"\n    upsert_property \"${props}\" \"allow-list\" \"$(normalize_bool \"${ALLOW_LIST:-false}\")\"\n    upsert_property \"${props}\" \"transport\" \"${BEDROCK_TRANSPORT:-nethernet}\"\n    upsert_property \"${props}\" \"max-players\" \"${MAX_PLAYERS:-10}\"\n    upsert_property \"${props}\" \"online-mode\" \"$(normalize_bool \"${ONLINE_MODE:-true}\")\"\n    upsert_property \"${props}\" \"view-distance\" \"${VIEW_DISTANCE:-32}\"\n    upsert_property \"${props}\" \"tick-distance\" \"${TICK_DISTANCE:-4}\"\n    upsert_property \"${props}\" \"player-idle-timeout\" \"${PLAYER_IDLE_TIMEOUT:-30}\"\n    upsert_property \"${props}\" \"level-name\" \"${LEVEL_NAME:-Bedrock level}\"\n    upsert_property \"${props}\" \"level-seed\" \"${LEVEL_SEED:-}\"\n    upsert_property \"${props}\" \"default-player-permission-level\" \"${DEFAULT_PLAYER_PERMISSION_LEVEL:-member}\"\n    upsert_property \"${props}\" \"texturepack-required\" \"$(normalize_bool \"${TEXTUREPACK_REQUIRED:-false}\")\"\n    upsert_property \"${props}\" \"server-port\" \"${port}\"\n    upsert_property \"${props}\" \"server-portv6\" \"${SERVER_PORT_V6:-19133}\"\n    upsert_property \"${props}\" \"server-udp-ports\" \"${BEDROCK_UDP_PORTS:-${port}}\"\n\n    RESOLVED_MC_VERSION=\"${resolved_ver}\"\n}\n\nwrite_metadata() {\n    local edition=\"$1\"\n    local build_type=\"$2\"\n    jq -n \\\n        --arg edition \"${edition}\" \\\n        --arg build_type \"${build_type}\" \\\n        --arg mc_version \"${RESOLVED_MC_VERSION:-unknown}\" \\\n        --arg java_major \"${RESOLVED_JAVA_MAJOR:-}\" \\\n        --arg jar_file \"${SERVER_JARFILE:-server.jar}\" \\\n        --arg unix_args \"${RESOLVED_UNIX_ARGS:-}\" \\\n        --arg installed_at \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" \\\n        '{\n            edition: $edition,\n            build_type: $build_type,\n            minecraft_version: $mc_version,\n            java_major: $java_major,\n            jar_file: $jar_file,\n            unix_args: $unix_args,\n            installed_at: $installed_at\n        }' > \"${INSTALL_DIR}/.arixbyte-server.json\"\n}\n\nmain() {\n    ensure_dependencies\n    mkdir -p \"${INSTALL_DIR}\"\n    cd \"${INSTALL_DIR}\"\n\n    local edition build_type\n    edition=\"$(printf '%s' \"${SERVER_EDITION:-auto}\" | tr '[:upper:]' '[:lower:]' | xargs)\"\n    build_type=\"$(printf '%s' \"${BUILD_TYPE:-paper}\" | tr '[:upper:]' '[:lower:]' | xargs)\"\n\n    if [ \"${edition}\" = \"auto\" ] || [ -z \"${edition}\" ]; then\n        case \"${build_type}\" in\n            bedrock|bedrock-preview|bedrock_preview) edition=\"bedrock\" ;;\n            *) edition=\"java\" ;;\n        esac\n    fi\n\n    if [ \"${edition}\" = \"bedrock\" ]; then\n        case \"${build_type}\" in\n            bedrock|bedrock-preview|bedrock_preview) ;;\n            *) build_type=\"bedrock\" ;;\n        esac\n    fi\n\n    SERVER_JARFILE=\"${SERVER_JARFILE:-server.jar}\"\n    MINECRAFT_VERSION=\"${MINECRAFT_VERSION:-latest}\"\n    RESOLVED_MC_VERSION=\"\"\n    RESOLVED_JAVA_MAJOR=\"\"\n    RESOLVED_UNIX_ARGS=\"\"\n\n    log_info \"Starting ArixByte installation (edition=${edition}, build_type=${build_type}, dir=${INSTALL_DIR})\"\n\n    if [ \"${edition}\" = \"bedrock\" ]; then\n        install_bedrock \"${build_type}\"\n        write_metadata \"bedrock\" \"${build_type}\"\n        log_info \"Bedrock installation complete (version=${RESOLVED_MC_VERSION}).\"\n        return 0\n    fi\n\n    if [ \"${edition}\" != \"java\" ]; then\n        die \"Invalid SERVER_EDITION '${edition}'. Expected 'auto', 'java', or 'bedrock'.\"\n    fi\n\n    case \"${build_type}\" in\n        paper)\n            install_papermc_project \"paper\" \"${MINECRAFT_VERSION}\" \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n            ;;\n        purpur)\n            install_purpur \"${MINECRAFT_VERSION}\" \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n            ;;\n        vanilla)\n            install_vanilla \"${MINECRAFT_VERSION}\" \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n            ;;\n        fabric)\n            install_fabric \"${MINECRAFT_VERSION}\" \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n            ;;\n        spigot)\n            install_spigot \"${MINECRAFT_VERSION}\" \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n            ;;\n        forge)\n            install_forge \"${MINECRAFT_VERSION}\"\n            ;;\n        neoforge)\n            install_neoforge \"${MINECRAFT_VERSION}\"\n            ;;\n        velocity)\n            install_papermc_project \"velocity\" \"${MINECRAFT_VERSION}\" \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n            ;;\n        geyser)\n            install_geyser_standalone \"${INSTALL_DIR}/${SERVER_JARFILE}\"\n            ;;\n        custom)\n            log_info \"BUILD_TYPE=custom selected; skipping server JAR download.\"\n            RESOLVED_MC_VERSION=\"${MINECRAFT_VERSION}\"\n            RESOLVED_JAVA_MAJOR=\"$(infer_java_major \"${MINECRAFT_VERSION}\" \"${JAVA_VERSION:-auto}\")\"\n            ;;\n        *)\n            die \"Unsupported BUILD_TYPE '${build_type}'. Supported: paper, purpur, spigot, vanilla, fabric, forge, neoforge, velocity, geyser, bedrock, bedrock-preview, custom.\"\n            ;;\n    esac\n\n    install_geyser_addon \"${build_type}\"\n    configure_java_files \"${build_type}\"\n    write_metadata \"java\" \"${build_type}\"\n\n    log_info \"Java installation complete (software=${build_type}, version=${RESOLVED_MC_VERSION}, recommended_java=${RESOLVED_JAVA_MAJOR}).\"\n}\n\nmain \"$@\"\n",
+            "container": "ubuntu:24.04",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Server Edition",
+            "description": "Select server edition: auto (inferred from BUILD_TYPE), java, or bedrock.",
+            "env_variable": "SERVER_EDITION",
+            "default_value": "auto",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:auto,java,bedrock",
+            "field_type": "text"
+        },
+        {
+            "name": "Server Software (Build Type)",
+            "description": "Server software to install: paper, purpur, spigot, vanilla, fabric, forge, neoforge, velocity, geyser, bedrock, bedrock-preview, or custom.",
+            "env_variable": "BUILD_TYPE",
+            "default_value": "paper",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:paper,purpur,spigot,vanilla,fabric,forge,neoforge,velocity,geyser,bedrock,bedrock-preview,custom",
+            "field_type": "text"
+        },
+        {
+            "name": "Minecraft Version (Java)",
+            "description": "Minecraft Java Edition version (e.g. latest, 26.3, 1.21.11, 1.20.4, 1.16.5).",
+            "env_variable": "MINECRAFT_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Version",
+            "description": "Minecraft Bedrock Dedicated Server version (latest, preview, or specific version like 1.26.66.1).",
+            "env_variable": "BEDROCK_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Server Jar File",
+            "description": "Java server JAR filename in /home/container (auto-detected if left as server.jar; Forge/NeoForge unix_args.txt is also auto-detected).",
+            "env_variable": "SERVER_JARFILE",
+            "default_value": "server.jar",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Java Version",
+            "description": "Java runtime version (auto, 8, 11, 17, 21, or 25). 'auto' selects the compatible runtime automatically.",
+            "env_variable": "JAVA_VERSION",
+            "default_value": "auto",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:auto,8,11,17,21,25",
+            "field_type": "text"
+        },
+        {
+            "name": "Accept Mojang EULA",
+            "description": "Set to true to accept the Minecraft EULA (https://aka.ms/MinecraftEULA). Server will not start until accepted.",
+            "env_variable": "EULA",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Build Number",
+            "description": "Specific build number for Paper, Purpur, or Velocity (leave as 'latest' for newest stable build).",
+            "env_variable": "BUILD_NUMBER",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Mod Loader Version",
+            "description": "Specific loader version for Fabric, Forge, or NeoForge (leave as 'latest' for recommended/latest).",
+            "env_variable": "LOADER_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom JVM Flags",
+            "description": "Additional custom JVM arguments appended to the Java startup command.",
+            "env_variable": "JVM_FLAGS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:1024",
+            "field_type": "text"
+        },
+        {
+            "name": "Use Aikar's JVM Flags",
+            "description": "Enable Aikar's G1GC optimization flags for Paper/Purpur/Spigot servers (true/false).",
+            "env_variable": "USE_AIKAR_FLAGS",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Sync Config On Start",
+            "description": "Synchronize egg variables into server.properties on every start (true/false). Allocation ports are always enforced.",
+            "env_variable": "SYNC_CONFIG_ON_START",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Install GeyserMC Addon",
+            "description": "Automatically install GeyserMC plugin/mod for Bedrock cross-play on Paper/Purpur/Spigot/Fabric/NeoForge/Velocity (true/false).",
+            "env_variable": "INSTALL_GEYSER",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Install Floodgate Addon",
+            "description": "Automatically install Floodgate alongside GeyserMC for Bedrock player authentication (true/false).",
+            "env_variable": "INSTALL_FLOODGATE",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC Bedrock Port",
+            "description": "Second Pterodactyl allocation port (TCP+UDP open, e.g. 19132 or 25586) used by GeyserMC on Java servers. Leave blank to keep config.yml default.",
+            "env_variable": "CROSSPLAY_PORT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|integer|min:1024|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC Transport",
+            "description": "Bedrock listener transport for GeyserMC: nethernet (default, single TCP+UDP port) or both (enables RakNet for older clients; add CROSSPLAY_WEBRTC_PORT for simultaneous NetherNet).",
+            "env_variable": "CROSSPLAY_TRANSPORT",
+            "default_value": "nethernet",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:nethernet,both",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC WebRTC UDP Port",
+            "description": "Optional separate UDP allocation port for NetherNet WebRTC when CROSSPLAY_TRANSPORT=both (RakNet uses CROSSPLAY_PORT, NetherNet UDP uses this port).",
+            "env_variable": "CROSSPLAY_WEBRTC_PORT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|integer|min:1024|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "GeyserMC Advertise Address",
+            "description": "Optional public IP:port or domain:port advertised by GeyserMC NetherNet signaling (auto-detected from SERVER_PUBLIC_IP + CROSSPLAY_PORT if empty).",
+            "env_variable": "CROSSPLAY_ADVERTISE_ADDRESS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Online Mode",
+            "description": "Verify connecting players with Mojang/Xbox authentication servers (true/false).",
+            "env_variable": "ONLINE_MODE",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Max Players",
+            "description": "Maximum number of concurrent players allowed on the server.",
+            "env_variable": "MAX_PLAYERS",
+            "default_value": "20",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:100000",
+            "field_type": "text"
+        },
+        {
+            "name": "View Distance",
+            "description": "Server view distance in chunks (Java: 2-32, Bedrock: 4-64).",
+            "env_variable": "VIEW_DISTANCE",
+            "default_value": "10",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:2|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Simulation Distance",
+            "description": "Java Edition entity/redstone simulation distance in chunks (2-32).",
+            "env_variable": "SIMULATION_DISTANCE",
+            "default_value": "10",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:2|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Difficulty",
+            "description": "World difficulty: peaceful, easy, normal, or hard.",
+            "env_variable": "DIFFICULTY",
+            "default_value": "normal",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:peaceful,easy,normal,hard",
+            "field_type": "text"
+        },
+        {
+            "name": "Gamemode",
+            "description": "Default player gamemode: survival, creative, adventure, or spectator (Java).",
+            "env_variable": "GAMEMODE",
+            "default_value": "survival",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:survival,creative,adventure,spectator",
+            "field_type": "text"
+        },
+        {
+            "name": "Enable PvP",
+            "description": "Allow player-versus-player combat on Java Edition servers (true/false).",
+            "env_variable": "PVP",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Java MOTD",
+            "description": "Message of the Day displayed in the Java Edition multiplayer server list.",
+            "env_variable": "MOTD",
+            "default_value": "A Minecraft Server powered by ArixByte",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Allow Flight",
+            "description": "Allow survival players to fly using mods without being kicked on Java Edition (true/false).",
+            "env_variable": "ALLOW_FLIGHT",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock IPv6 Port",
+            "description": "UDP IPv6 listening port for Minecraft Bedrock Dedicated Server.",
+            "env_variable": "SERVER_PORT_V6",
+            "default_value": "19133",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1024|max:65535",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Server Name",
+            "description": "Server name displayed in the Minecraft Bedrock Edition server list.",
+            "env_variable": "SERVER_NAME",
+            "default_value": "ArixByte Bedrock Server",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:120",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Allow Cheats",
+            "description": "Allow cheats and commands on Bedrock Edition (true/false).",
+            "env_variable": "ALLOW_CHEATS",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Tick Distance",
+            "description": "Number of chunks from players where world ticking occurs in Bedrock Edition (4-12).",
+            "env_variable": "TICK_DISTANCE",
+            "default_value": "4",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:4|max:12",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Idle Timeout",
+            "description": "Minutes before idle players are kicked on Bedrock Edition (0 disables timeout).",
+            "env_variable": "PLAYER_IDLE_TIMEOUT",
+            "default_value": "30",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:0|max:1440",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Level Name",
+            "description": "World folder name under worlds/ for Bedrock Edition.",
+            "env_variable": "LEVEL_NAME",
+            "default_value": "Bedrock level",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:120",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Level Seed",
+            "description": "Optional world generation seed for Bedrock Edition.",
+            "env_variable": "LEVEL_SEED",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:120",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Default Permission",
+            "description": "Default permission level for joining Bedrock players: visitor, member, or operator.",
+            "env_variable": "DEFAULT_PLAYER_PERMISSION_LEVEL",
+            "default_value": "member",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:visitor,member,operator",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Texture Pack Required",
+            "description": "Require clients to accept server resource packs to join Bedrock Edition (true/false).",
+            "env_variable": "TEXTUREPACK_REQUIRED",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Transport",
+            "description": "Bedrock transport protocol: nethernet (default for 1.26+, requires TCP+UDP on SERVER_PORT) or raknet (legacy 1.26 only).",
+            "env_variable": "BEDROCK_TRANSPORT",
+            "default_value": "nethernet",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:nethernet,raknet",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Public IP (NAT)",
+            "description": "Public IPv4 advertised to Bedrock NetherNet clients behind Docker/Pterodactyl NAT ('auto', explicit IPv4, or 'none').",
+            "env_variable": "SERVER_PUBLIC_IP",
+            "default_value": "auto",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock UDP Ports",
+            "description": "Optional UDP transport port or range for NetherNet (defaults to SERVER_PORT; format: '19132' or '19140-19150').",
+            "env_variable": "BEDROCK_UDP_PORTS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Bedrock Allow List",
+            "description": "Enforce allowlist.json on Bedrock Edition (true/false). Defaults to false so public players can join.",
+            "env_variable": "ALLOW_LIST",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false,1,0",
+            "field_type": "text"
+        }
+    ]
+}

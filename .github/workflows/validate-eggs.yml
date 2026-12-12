@@ -1,0 +1,125 @@
+name: Validate Eggs
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  validate-structure:
+    name: Validate Repository Structure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml jsonschema requests
+
+      - name: Run structure validation
+        run: python scripts/validate.py --structure
+
+      - name: Run egg JSON validation
+        run: python scripts/validate.py --eggs
+
+      - name: Check for duplicate IDs
+        run: python scripts/validate.py --duplicates
+
+  validate-docker-images:
+    name: Validate Docker Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml jsonschema requests docker
+
+      - name: Run Docker image validation
+        run: python scripts/validate.py --docker
+
+      - name: Report results
+        if: always()
+        run: |
+          if [ -f docker-validation-report.json ]; then
+            cat docker-validation-report.json
+          fi
+
+  validate-branding:
+    name: Validate Branding
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check branding in README files
+        run: |
+          python scripts/validate.py --branding
+
+  validate-docs:
+    name: Validate Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check documentation files exist
+        run: |
+          required_docs=(
+            "docs/installation.md"
+            "docs/egg-creation.md"
+            "docs/docker-guide.md"
+            "docs/troubleshooting.md"
+            "docs/branding.md"
+            "docs/api-reference.md"
+          )
+          for doc in "${required_docs[@]}"; do
+            if [ ! -f "$doc" ]; then
+              echo "::error::Missing required documentation: $doc"
+              exit 1
+            fi
+          done
+          echo "All documentation files present"
+
+  summary:
+    name: Validation Summary
+    runs-on: ubuntu-latest
+    needs: [validate-structure, validate-docker-images, validate-branding, validate-docs]
+    if: always()
+    steps:
+      - name: Check all jobs passed
+        run: |
+          if [[ "${{ needs.validate-structure.result }}" != "success" ]] ||
+             [[ "${{ needs.validate-docker-images.result }}" != "success" ]] ||
+             [[ "${{ needs.validate-branding.result }}" != "success" ]] ||
+             [[ "${{ needs.validate-docs.result }}" != "success" ]]; then
+            echo "::error::One or more validation jobs failed"
+            exit 1
+          fi
+          echo "✅ All validations passed"

@@ -1,0 +1,44 @@
+MIT License
+
+Copyright (c) 2025 YADUVANSHI1816_
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+## Third-Party Notices
+
+This repository contains configuration files (eggs) for deploying various software applications via the Pterodactyl Panel. The eggs themselves are original configurations created by contributors, but they reference and depend on third-party software, Docker images, and trademarks owned by their respective organizations.
+
+All third-party software, Docker images, logos, and trademarks referenced in this repository belong to their respective owners:
+
+- **Pterodactyl Panel** - Copyright (c) 2015-2025 Pterodactyl Software. Licensed under AGPL-3.0.
+- **Pelican Panel** - Copyright (c) 2023-2025 Pelican Panel Contributors. Licensed under AGPL-3.0.
+- **Docker** and the Docker logo are trademarks or registered trademarks of Docker, Inc.
+- All programming language runtimes, game servers, databases, monitoring tools, and applications referenced in eggs are subject to their own respective licenses and trademarks.
+
+This repository does not claim ownership of any upstream projects. Egg configurations are provided as community-contributed deployment templates only. Users are responsible for complying with the licenses and terms of service of all software deployed via these eggs.
+
+---
+
+## Creator Attribution
+
+**Original Project Creator:** YADUVANSHI1816_
+
+This attribution must be preserved in any redistribution or derivative work of this repository as a whole. Individual egg contributors may add their own attribution in egg documentation per the [Branding Guidelines](./docs/branding.md), but the original project creator attribution must never be removed.

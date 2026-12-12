@@ -1,0 +1,105 @@
+# Dependabot Configuration for Ultimate Pterodactyl Eggs
+# This file configures automated dependency updates for GitHub Actions and Python dependencies
+
+version: 2
+updates:
+  # GitHub Actions updates
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "ci"
+      prefix-development: "ci"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Python dependencies for validation scripts
+  - package-ecosystem: "pip"
+    directory: "/scripts"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:30"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "deps"
+      prefix-development: "deps"
+    groups:
+      python-deps:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Docker base image updates (for custom Dockerfiles in eggs)
+  # Note: This requires eggs to have Dockerfiles with pinned base images
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "04:00"
+      timezone: "UTC"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "docker"
+      prefix-development: "docker"
+    # Only update Dockerfiles in the docker/ directory and egg directories
+    # Exclude eggs that use specific version tags intentionally
+    allow:
+      - dependency-type: "direct"
+    groups:
+      docker-base-images:
+        patterns:
+          - "python:*"
+          - "node:*"
+          - "eclipse-temurin:*"
+          - "php:*"
+          - "golang:*"
+          - "rust:*"
+          - "alpine:*"
+          - "debian:*"
+          - "ubuntu:*"
+        update-types:
+          - "minor"
+          - "patch"
+
+# Security advisories - always update immediately
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 10
+    labels:
+      - "security"
+      - "github-actions"
+    commit-message:
+      prefix: "security"
+    allow:
+      - dependency-type: "all"
+    groups:
+      security-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "security"

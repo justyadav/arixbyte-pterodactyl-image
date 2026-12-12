@@ -1,0 +1,43 @@
+{
+  "name": "Nginx Web Server",
+  "description": "Nginx high-performance HTTP server and reverse proxy. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "nginx:alpine"
+  ],
+  "startup": "nginx -g 'daemon off;'",
+  "environment": {
+    "PORT": {
+      "description": "HTTP port",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "80"
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/sh\necho \"Nginx installation complete.\"",
+      "container": "nginx:alpine",
+      "entrypoint": "sh"
+    },
+    "entry": {
+      "script": "#!/bin/sh\nexec nginx -g 'daemon off;'",
+      "container": "nginx:alpine",
+      "entrypoint": "sh"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/usr/share/nginx/html",
+      "description": "Web root"
+    }
+  ],
+  "ports": [
+    {
+      "port": 80,
+      "protocol": "tcp",
+      "description": "HTTP Port"
+    }
+  ]
+}

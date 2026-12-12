@@ -1,0 +1,55 @@
+{
+  "name": "Node.js 20",
+  "description": "Node.js 20 LTS runtime for hosting JavaScript/TypeScript applications, bots, and APIs. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "node:20-slim"
+  ],
+  "startup": "node {{MAIN_FILE}}",
+  "environment": {
+    "MAIN_FILE": {
+      "description": "Main JavaScript/TypeScript file to execute (e.g., index.js, app.js)",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "index.js"
+    },
+    "NODE_ENV": {
+      "description": "Node environment (development or production)",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "production"
+    },
+    "AUTO_UPDATE": {
+      "description": "Automatically run npm install if package.json changes",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "true"
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends git curl wget build-essential\napt-get clean && rm -rf /var/lib/apt/lists/*\nif [ -f \"package.json\" ]; then\n    npm install --omit=dev --no-audit --no-fund\nfi\nif [ ! -f \"{{MAIN_FILE}}\" ]; then\n    cat > \"{{MAIN_FILE}}\" << 'EOF'\nconsole.log('Node.js ' + process.version + ' running...');\nsetInterval(() => console.log('Heartbeat...'), 60000);\nEOF\nfi",
+      "container": "node:20-slim",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\nif [ \"$AUTO_UPDATE\" = \"true\" ] && [ -f \"package.json\" ]; then\n    npm install --omit=dev --no-audit --no-fund\nfi\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec node \"{{MAIN_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "node:20-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Application files"
+    }
+  ],
+  "ports": [
+    {
+      "port": 3000,
+      "protocol": "tcp",
+      "description": "Default HTTP port"
+    }
+  ]
+}

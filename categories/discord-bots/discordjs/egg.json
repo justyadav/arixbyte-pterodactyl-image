@@ -1,0 +1,49 @@
+{
+  "name": "Discord.js Bot",
+  "description": "Discord.js bot hosting egg with automatic npm install. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "node:20-slim"
+  ],
+  "startup": "node {{MAIN_FILE}}",
+  "environment": {
+    "MAIN_FILE": {
+      "description": "Main bot script file (e.g., index.js, bot.js)",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "index.js"
+    },
+    "BOT_TOKEN": {
+      "description": "Discord Bot Token",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": ""
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends git curl build-essential\napt-get clean && rm -rf /var/lib/apt/lists/*\nif [ -f \"package.json\" ]; then\n    npm install --omit=dev --no-audit --no-fund\nelse\n    npm init -y\n    npm install discord.js dotenv\nfi\nif [ ! -f \"{{MAIN_FILE}}\" ]; then\n    cat > \"{{MAIN_FILE}}\" << 'EOF'\nconst { Client, GatewayIntentBits } = require('discord.js');\nconst client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });\n\nclient.once('ready', () => {\n    console.log(`Logged in as ${client.user.tag}!`);\n});\n\nclient.on('messageCreate', message => {\n    if (message.content === '!ping') {\n        message.reply('Pong!');\n    }\n});\n\nclient.login(process.env.BOT_TOKEN);\nEOF\nfi",
+      "container": "node:20-slim",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\nif [ -f \"package.json\" ]; then npm install --omit=dev --no-audit --no-fund; fi\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec node \"{{MAIN_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "node:20-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Bot files"
+    }
+  ],
+  "ports": [
+    {
+      "port": 3000,
+      "protocol": "tcp",
+      "description": "Optional Web Port"
+    }
+  ]
+}

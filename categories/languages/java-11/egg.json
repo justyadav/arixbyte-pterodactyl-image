@@ -1,0 +1,43 @@
+{
+  "name": "Java 11",
+  "description": "Java 11 JRE for Java applications. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "eclipse-temurin:11-jre"
+  ],
+  "startup": "java -Xms{{SERVER_MEMORY}} -Xmx{{SERVER_MEMORY}} -jar {{JAR_FILE}}",
+  "environment": {
+    "JAR_FILE": {
+      "description": "Main JAR file",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "server.jar"
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends curl wget git\napt-get clean && rm -rf /var/lib/apt/lists/*",
+      "container": "eclipse-temurin:11-jre",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec java -Xms${SERVER_MEMORY} -Xmx${SERVER_MEMORY} -jar \"{{JAR_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "eclipse-temurin:11-jre",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Server files"
+    }
+  ],
+  "ports": [
+    {
+      "port": 8080,
+      "protocol": "tcp",
+      "description": "Port"
+    }
+  ]
+}

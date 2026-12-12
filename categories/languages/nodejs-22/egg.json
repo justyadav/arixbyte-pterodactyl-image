@@ -1,0 +1,49 @@
+{
+  "name": "Node.js 22",
+  "description": "Node.js 22 runtime for Pterodactyl. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "node:22-slim"
+  ],
+  "startup": "node {{MAIN_FILE}}",
+  "environment": {
+    "MAIN_FILE": {
+      "description": "Main file to execute",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "index.js"
+    },
+    "AUTO_UPDATE": {
+      "description": "Run npm install on start",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "true"
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends git curl wget build-essential\napt-get clean && rm -rf /var/lib/apt/lists/*\nif [ -f \"package.json\" ]; then npm install --omit=dev --no-audit --no-fund; fi",
+      "container": "node:22-slim",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\nif [ \"$AUTO_UPDATE\" = \"true\" ] && [ -f \"package.json\" ]; then npm install --omit=dev --no-audit --no-fund; fi\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec node \"{{MAIN_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "node:22-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Application files"
+    }
+  ],
+  "ports": [
+    {
+      "port": 3000,
+      "protocol": "tcp",
+      "description": "HTTP Port"
+    }
+  ]
+}

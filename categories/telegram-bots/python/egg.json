@@ -1,0 +1,49 @@
+{
+  "name": "Python Telegram Bot",
+  "description": "Python Telegram Bot hosting egg. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "python:3.11-slim"
+  ],
+  "startup": "python3 {{MAIN_FILE}}",
+  "environment": {
+    "MAIN_FILE": {
+      "description": "Main bot script",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "bot.py"
+    },
+    "TELEGRAM_TOKEN": {
+      "description": "Telegram Bot Token from BotFather",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": ""
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends git curl build-essential\napt-get clean && rm -rf /var/lib/apt/lists/*\npython3 -m pip install --upgrade pip setuptools wheel python-telegram-bot python-dotenv\nif [ ! -f \"{{MAIN_FILE}}\" ]; then\n    cat > \"{{MAIN_FILE}}\" << 'EOF'\nimport os\nfrom telegram import Update\nfrom telegram.ext import ApplicationBuilder, ContextTypes, CommandHandler\n\nasync def start(update: Update, context: ContextTypes.DEFAULT_TYPE):\n    await update.message.reply_text(f\"Hello {update.effective_user.first_name}!\")\n\nif __name__ == '__main__':\n    app = ApplicationBuilder().token(os.getenv(\"TELEGRAM_TOKEN\")).build()\n    app.add_handler(CommandHandler(\"start\", start))\n    print(\"Bot started...\")\n    app.run_polling()\nEOF\nfi",
+      "container": "python:3.11-slim",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec python3 \"{{MAIN_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "python:3.11-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Bot files"
+    }
+  ],
+  "ports": [
+    {
+      "port": 8080,
+      "protocol": "tcp",
+      "description": "Webhook port"
+    }
+  ]
+}

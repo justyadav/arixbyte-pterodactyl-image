@@ -1,0 +1,161 @@
+name: Test Docker Images
+
+on:
+  schedule:
+    # Run weekly on Mondays at 00:00 UTC
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'categories/**/egg.json'
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  test-docker-images:
+    name: Test Docker Image Availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml requests docker
+
+      - name: Extract all Docker images from eggs
+        id: extract-images
+        run: |
+          python << 'EOF'
+          import json
+          import os
+
+          images = set()
+          categories_dir = "categories"
+
+          for category in os.listdir(categories_dir):
+              cat_path = os.path.join(categories_dir, category)
+              if not os.path.isdir(cat_path):
+                  continue
+              for egg in os.listdir(cat_path):
+                  egg_path = os.path.join(cat_path, egg)
+                  egg_json = os.path.join(egg_path, "egg.json")
+                  if os.path.isfile(egg_json):
+                      with open(egg_json, 'r') as f:
+                          data = json.load(f)
+                          for img in data.get("docker_images", []):
+                              images.add(img)
+
+          # Filter out local/build images
+          public_images = [img for img in images if not img.startswith(("local/", "build/"))]
+
+          print(f"images={json.dumps(public_images)}")
+          print(f"count={len(public_images)}")
+          EOF
+
+      - name: Check Docker image availability
+        run: |
+          python << 'EOF'
+          import json
+          import requests
+          import sys
+
+          images_json = '${{ steps.extract-images.outputs.images }}'
+          images = json.loads(images_json)
+
+          print(f"Checking {len(images)} Docker images...")
+
+          results = {
+              "passed": [],
+              "failed": [],
+              "warnings": []
+          }
+
+          for image in images:
+              try:
+                  # Parse image:tag
+                  if ":" in image and not image.startswith("http"):
+                      repo, tag = image.rsplit(":", 1)
+                  else:
+                      repo = image
+                      tag = "latest"
+
+                  # Docker Hub API v2
+                  url = f"https://hub.docker.com/v2/repositories/{repo}/tags/{tag}/"
+                  response = requests.get(url, timeout=15)
+
+                  if response.status_code == 200:
+                      print(f"✅ {image}")
+                      results["passed"].append({"image": image, "status": "exists"})
+                  elif response.status_code == 404:
+                      print(f"❌ {image} - Not found (404)")
+                      results["failed"].append({"image": image, "error": "404 Not Found"})
+                  else:
+                      print(f"⚠️  {image} - HTTP {response.status_code}")
+                      results["warnings"].append({"image": image, "error": f"HTTP {response.status_code}"})
+
+              except requests.Timeout:
+                  print(f"⚠️  {image} - Timeout")
+                  results["warnings"].append({"image": image, "error": "Timeout"})
+              except Exception as e:
+                  print(f"⚠️  {image} - Error: {e}")
+                  results["warnings"].append({"image": image, "error": str(e)})
+
+          # Save report
+          with open("docker-image-report.json", "w") as f:
+              json.dump(results, f, indent=2)
+
+          print(f"\nSummary: {len(results['passed'])} passed, {len(results['failed'])} failed, {len(results['warnings'])} warnings")
+
+          # Fail if any images not found
+          if results["failed"]:
+              sys.exit(1)
+          EOF
+
+      - name: Upload Docker image report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-image-report
+          path: docker-image-report.json
+          retention-days: 30
+
+      - name: Create issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('docker-image-report.json', 'utf8'));
+
+            const failed = report.failed.map(f => `- \`${f.image}\`: ${f.error}`).join('\n');
+            const warnings = report.warnings.map(w => `- \`${w.image}\`: ${w.error}`).join('\n');
+
+            const body = `## Docker Image Availability Check Failed
+
+            The following Docker images referenced in eggs were not found:
+
+            ${failed}
+
+            ${warnings ? `### Warnings:\n${warnings}` : ''}
+
+            Please update the affected eggs to use valid Docker images.
+
+            *Automated check from \`test-docker-images.yml\`*`;
+
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: '[Automated] Docker Image Availability Check Failed',
+              body: body,
+              labels: ['bug', 'docker', 'automated']
+            });

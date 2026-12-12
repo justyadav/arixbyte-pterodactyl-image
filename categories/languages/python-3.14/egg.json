@@ -1,0 +1,55 @@
+{
+  "name": "Python 3.14",
+  "description": "Python 3.14 (experimental/future) runtime. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "python:3.14-rc-slim"
+  ],
+  "startup": "python3 {{MAIN_FILE}}",
+  "environment": {
+    "MAIN_FILE": {
+      "description": "Main Python file to execute",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "main.py"
+    },
+    "PYTHONUNBUFFERED": {
+      "description": "Force Python output to be unbuffered",
+      "user_viewable": false,
+      "user_editable": false,
+      "value": "1"
+    },
+    "REQUIREMENTS_FILE": {
+      "description": "Requirements file name",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "requirements.txt"
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends build-essential libssl-dev libffi-dev python3-dev git curl wget ca-certificates\napt-get clean && rm -rf /var/lib/apt/lists/*\npython3 -m pip install --upgrade --no-cache-dir pip setuptools wheel\nif [ -n \"{{REQUIREMENTS_FILE}}\" ] && [ -f \"{{REQUIREMENTS_FILE}}\" ]; then\n    python3 -m pip install --no-cache-dir -r \"{{REQUIREMENTS_FILE}}\"\nfi",
+      "container": "python:3.14-rc-slim",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec python3 \"{{MAIN_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "python:3.14-rc-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Application files"
+    }
+  ],
+  "ports": [
+    {
+      "port": 8080,
+      "protocol": "tcp",
+      "description": "HTTP Port"
+    }
+  ]
+}

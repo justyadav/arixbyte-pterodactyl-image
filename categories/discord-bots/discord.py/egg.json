@@ -1,0 +1,55 @@
+{
+  "name": "discord.py Bot",
+  "description": "Discord.py bot hosting egg with automatic dependency installation. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "python:3.11-slim"
+  ],
+  "startup": "python3 {{MAIN_FILE}}",
+  "environment": {
+    "MAIN_FILE": {
+      "description": "Main bot script file (e.g., bot.py, main.py)",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "bot.py"
+    },
+    "BOT_TOKEN": {
+      "description": "Discord Bot Token (keep secret)",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": ""
+    },
+    "REQUIREMENTS_FILE": {
+      "description": "Requirements file name",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "requirements.txt"
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends git curl build-essential libffi-dev libssl-dev\napt-get clean && rm -rf /var/lib/apt/lists/*\npython3 -m pip install --upgrade pip setuptools wheel\nif [ -f \"{{REQUIREMENTS_FILE}}\" ]; then\n    python3 -m pip install --no-cache-dir -r \"{{REQUIREMENTS_FILE}}\"\nelse\n    python3 -m pip install --no-cache-dir discord.py python-dotenv\nfi\nif [ ! -f \"{{MAIN_FILE}}\" ]; then\n    cat > \"{{MAIN_FILE}}\" << 'EOF'\nimport os\nimport discord\n\nintents = discord.Intents.default()\nintents.message_content = True\nclient = discord.Client(intents=intents)\n\n@client.event\nasync def on_ready():\n    print(f'Logged in as {client.user}!')\n\n@client.event\nasync def on_message(message):\n    if message.author == client.user:\n        return\n    if message.content.startswith('!ping'):\n        await message.channel.send('Pong!')\n\nclient.run(os.getenv('BOT_TOKEN'))\nEOF\nfi",
+      "container": "python:3.11-slim",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec python3 \"{{MAIN_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "python:3.11-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Bot files and data"
+    }
+  ],
+  "ports": [
+    {
+      "port": 8080,
+      "protocol": "tcp",
+      "description": "Optional Webhook / Dashboard Port"
+    }
+  ]
+}

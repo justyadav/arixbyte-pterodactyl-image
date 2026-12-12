@@ -393,10 +393,10 @@ def validate_docker_images() -> Tuple[bool, List[str]]:
             exists, msg = check_docker_image_exists(image)
 
             if exists:
-                print_success(f"  ✅ {image}")
+                print_success(f"  [OK] {image}")
                 report["passed"].append({"egg": str(rel_path), "image": image})
             else:
-                print_error(f"  ❌ {image} - {msg}")
+                print_error(f"  [FAIL] {image} - {msg}")
                 errors.append(f"[{rel_path}] Docker image not found: {image} ({msg})")
                 report["failed"].append({"egg": str(rel_path), "image": image, "error": msg})
 

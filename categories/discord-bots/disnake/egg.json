@@ -1,0 +1,49 @@
+{
+  "name": "Disnake Bot",
+  "description": "Disnake bot hosting egg. Part of Ultimate Pterodactyl Eggs by YADUVANSHI1816_.",
+  "author": "YADUVANSHI1816_",
+  "version": "1.0.0",
+  "docker_images": [
+    "python:3.11-slim"
+  ],
+  "startup": "python3 {{MAIN_FILE}}",
+  "environment": {
+    "MAIN_FILE": {
+      "description": "Main bot script",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": "bot.py"
+    },
+    "BOT_TOKEN": {
+      "description": "Discord Bot Token",
+      "user_viewable": true,
+      "user_editable": true,
+      "value": ""
+    }
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -e\napt-get update -y && apt-get install -y --no-install-recommends git curl build-essential\napt-get clean && rm -rf /var/lib/apt/lists/*\npython3 -m pip install --upgrade pip setuptools wheel disnake python-dotenv",
+      "container": "python:3.11-slim",
+      "entrypoint": "bash"
+    },
+    "entry": {
+      "script": "#!/bin/bash\nset -e\ntrap 'kill -TERM $child 2>/dev/null; wait $child' TERM INT\nexec python3 \"{{MAIN_FILE}}\" &\nchild=$!\nwait \"$child\"",
+      "container": "python:3.11-slim",
+      "entrypoint": "bash"
+    }
+  },
+  "mounts": [
+    {
+      "mount_path": "/home/container",
+      "description": "Bot files"
+    }
+  ],
+  "ports": [
+    {
+      "port": 8080,
+      "protocol": "tcp",
+      "description": "HTTP Port"
+    }
+  ]
+}

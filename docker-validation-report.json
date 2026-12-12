@@ -1,0 +1,168 @@
+{
+  "checked": [
+    {
+      "egg": "categories\\discord-bots\\discord.py",
+      "image": "python:3.11-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\discord-bots\\discordjs",
+      "image": "node:20-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\java-11",
+      "image": "eclipse-temurin:11-jre",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\java-17",
+      "image": "eclipse-temurin:17-jre",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\java-21",
+      "image": "eclipse-temurin:21-jre-jammy",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\java-25",
+      "image": "eclipse-temurin:25-jdk",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\java-8",
+      "image": "eclipse-temurin:8-jre",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\nodejs-18",
+      "image": "node:18-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\nodejs-22",
+      "image": "node:22-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\nodejs-24",
+      "image": "node:24-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\python-3.10",
+      "image": "python:3.10-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\python-3.12",
+      "image": "python:3.12-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\python-3.13",
+      "image": "python:3.13-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\python-3.14",
+      "image": "python:3.14-rc-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\languages\\python-3.9",
+      "image": "python:3.9-slim",
+      "exists": false
+    },
+    {
+      "egg": "categories\\web-hosting\\nginx",
+      "image": "nginx:alpine",
+      "exists": false
+    }
+  ],
+  "passed": [],
+  "failed": [
+    {
+      "egg": "categories\\discord-bots\\discord.py",
+      "image": "python:3.11-slim",
+      "error": "Image python:3.11-slim not found (404)"
+    },
+    {
+      "egg": "categories\\discord-bots\\discordjs",
+      "image": "node:20-slim",
+      "error": "Image node:20-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\java-11",
+      "image": "eclipse-temurin:11-jre",
+      "error": "Image eclipse-temurin:11-jre not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\java-17",
+      "image": "eclipse-temurin:17-jre",
+      "error": "Image eclipse-temurin:17-jre not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\java-21",
+      "image": "eclipse-temurin:21-jre-jammy",
+      "error": "Image eclipse-temurin:21-jre-jammy not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\java-25",
+      "image": "eclipse-temurin:25-jdk",
+      "error": "Image eclipse-temurin:25-jdk not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\java-8",
+      "image": "eclipse-temurin:8-jre",
+      "error": "Image eclipse-temurin:8-jre not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\nodejs-18",
+      "image": "node:18-slim",
+      "error": "Image node:18-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\nodejs-22",
+      "image": "node:22-slim",
+      "error": "Image node:22-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\nodejs-24",
+      "image": "node:24-slim",
+      "error": "Image node:24-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\python-3.10",
+      "image": "python:3.10-slim",
+      "error": "Image python:3.10-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\python-3.12",
+      "image": "python:3.12-slim",
+      "error": "Image python:3.12-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\python-3.13",
+      "image": "python:3.13-slim",
+      "error": "Image python:3.13-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\python-3.14",
+      "image": "python:3.14-rc-slim",
+      "error": "Image python:3.14-rc-slim not found (404)"
+    },
+    {
+      "egg": "categories\\languages\\python-3.9",
+      "image": "python:3.9-slim",
+      "error": "Image python:3.9-slim not found (404)"
+    },
+    {
+      "egg": "categories\\web-hosting\\nginx",
+      "image": "nginx:alpine",
+      "error": "Image nginx:alpine not found (404)"
+    }
+  ],
+  "warnings": []
+}
